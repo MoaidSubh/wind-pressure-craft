@@ -55,6 +55,7 @@ async function run() {
   if (site.lat == null) { out.innerHTML = '<b style="color:#c4124f">Place the site first.</b>'; return; }
   if (window.claude) { out.innerHTML = '<b style="color:#c4124f">This works only when the app runs from its own web address, not inside Claude.</b>'; return; }
   if (!window.AIX || !AIX.hasGemini()) { out.innerHTML = '<b style="color:#c4124f">Add your Gemini API key on the Start page (AI activation) first.</b> It is free from Google AI Studio.'; return; }
+  $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
   $('tAi').disabled = true; out.textContent = 'Loading the satellite image around the site…';
   try {
     const im = await satImage(site.lat, site.lng);
@@ -69,9 +70,9 @@ async function run() {
     out.innerHTML = `<img src="${im.url}" alt="Satellite image with wind sectors" style="width:100%;border-radius:10px;margin-top:6px">
       <table class="eratab tai" style="font-size:14px">${rows.join('')}</table>
       ${v.note ? `<p class="note">${esc(v.note)}</p>` : ''}
-      <button type="button" class="btn" id="tAiUse" style="margin-top:6px">Use these four</button>
+      <button type="button" class="btn" id="tAiUse" style="margin-top:6px">Use these four</button> <b id="tAiSet" style="color:#0d7a3a" hidden>Pressures and Member loads now use these, each with its own wind direction.</b>
       <p class="note">Read by Gemini from the satellite image (Esri World Imagery). Check the image yourself: AI can mistake orchards, greenhouses or shadows. You can change any direction below.</p>`;
-    $('tAiUse').onclick = () => { DIRS.forEach(d => { if (res[d]) { $('cd' + d).value = res[d]; T.state.catDir[d] = res[d]; const tg = $('cd' + d).parentElement.querySelector('.tsug'); if (tg) tg.textContent = 'AI ' + res[d]; } }); S.save(); $('tAiUse').textContent = 'Set ✓ Press Apply to the building'; };
+    $('tAiUse').onclick = () => { const o = {}; DIRS.forEach(d => { if (res[d]) o[d] = res[d]; }); S.setDirCats(o); $('tAiUse').textContent = 'Set ✓'; $('tAiSet').hidden = false; };
   } catch (e) {
     out.innerHTML = `<b style="color:#c4124f">${esc(/tile failed|tainted|insecure/i.test(e.message) ? 'The satellite image could not load. Check the internet connection.' : e.message)}</b>`;
   } finally { $('tAi').disabled = false; }

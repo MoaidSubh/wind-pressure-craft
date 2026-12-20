@@ -109,7 +109,7 @@ function setSite(lat, lng) {
   $('country').textContent = site.country || 'Sea or unknown country';
   if (site.country && NA[site.country]) $('na').value = site.country; else $('na').value = 'other';
   if (SUG[site.country] && !$('gust').dataset.touched) { $('gust').value = SUG[site.country].v; $('gtype').value = SUG[site.country].type; }
-  naUI(); mark(); save(); terrSuggest(false);
+  naUI(); mark(); save(); tSug = null; $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
   if (T.onSite) T.onSite(lat, lng);
 }
 $('locUse').onclick = () => {
@@ -190,6 +190,7 @@ function restore() {
   if (s.gust) $('gust').dataset.touched = 1;
   orientUI();
   if (s.lat != null) { setSite(s.lat, s.lng); requestAnimationFrame(() => centerOn(3)); }
+  T.update();
 }
 // ---------- terrain suggestion ----------
 const DIRS = [0, 90, 180, 270], NAMES = { 0: 'left long wall', 90: 'front gable', 180: 'right long wall', 270: 'back gable' };
@@ -219,14 +220,21 @@ function terrSuggest(apply) {
   });
   if (coast) lines.unshift('<b style="color:#c4124f">The site sits on the coastline of the coarse map, so every direction reads as sea. Set the land-side directions yourself.</b>');
   $('tSugOut').innerHTML = lines.join('<br>') + '<br><button type="button" class="btn ghost" id="tSugUse" style="margin-top:6px">Use these four</button><br><span>From a coarse world coastline (about 1 to 2 km accuracy). Built-up areas and forest are not detected: check Google Maps and adjust.</span>';
-  $('tSugUse').onclick = () => { DIRS.forEach(d => { $('cd' + d).value = tSug[d]; T.state.catDir[d] = tSug[d]; }); save(); $('tSugOut').insertAdjacentHTML('beforeend', '<br><b style="color:#0d7a3a">Set. Press Apply to the building to use them.</b>'); };
+  $('tSugUse').onclick = () => { setDirCats(tSug); $('tSugOut').insertAdjacentHTML('beforeend', '<br><b style="color:#0d7a3a">Set. Pressures and Member loads now use them.</b>'); };
   if (apply) $('tSugUse').click();
 }
-$('tSug').onclick = () => terrSuggest(false);
+$('tSug').onclick = () => { $('tAiOut').innerHTML = ''; terrSuggest(false); };
+// Per-direction terrain: goes straight to the Pressures and Member loads pages.
+function setDirCats(o) {
+  for (const d of DIRS) if (o[d] != null) { $('cd' + d).value = o[d]; T.state.catDir[d] = o[d]; }
+  save(); T.update();
+}
+DIRS.forEach(d => $('cd' + d).addEventListener('change', () => setDirCats({ [d]: $('cd' + d).value })));
+$('scat').addEventListener('change', () => T.update());
 $('orient').addEventListener('input', () => { orientUI(); save(); if (tSug) terrSuggest(false); });
 orientUI();
 loadMap().then(restore);
 addEventListener('resize', () => T.state.page === 'site' && features.length && draw());
 T.hooks.push(() => { if (T.state.page === 'site' && features.length && svg.clientWidth !== drawnW) draw(); });
-window.SITE = { features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
+window.SITE = { setDirCats, features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
 }

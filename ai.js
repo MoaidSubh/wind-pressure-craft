@@ -172,7 +172,7 @@ function show(r, imgText) {
     ${r.warnings ? `<p class="note">${esc(r.warnings)}</p>` : ''}
     ${srcs.length ? '<p class="note" style="margin:6px 0 0">Sources:<br>' + srcs.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join('<br>') + '</p>' : ''}
     <p class="note" style="margin:6px 0 0">AI answers can be wrong. Check the position on Google Maps and the wind value in the code before design.</p></div>`;
-  $('aiTerr').onclick = () => { terr.forEach(t => { if (t.cat) { $('cd' + t.d).value = t.cat; T.state.catDir[t.d] = t.cat; } }); S.save(); $('aiTerr').textContent = 'Terrains set ✓'; };
+  $('aiTerr').onclick = () => { const o = {}; terr.forEach(t => { if (t.cat) o[t.d] = t.cat; }); S.setDirCats(o); $('aiTerr').textContent = 'Terrains set ✓'; };
   S.save();
 }
 $('aiGo').onclick = run;

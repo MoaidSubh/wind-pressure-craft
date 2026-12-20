@@ -152,6 +152,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
   <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
     <h3 style="font-size:18px">Version <span class="appver"></span></h3>
     <ul>
+      <li>v0.12.1: terrain per wind direction now goes straight to the Pressures and Member loads pages; the Pressures terrain box shows and changes the category for the selected wind direction. The old coastline note no longer contradicts the AI result.</li>
       <li>v0.12.0: AI terrain from satellite image: the app loads the satellite photo within 5 km of the site, draws the four upwind sectors, and Gemini suggests the terrain category for each wind direction with what it sees. You check the image and change any direction.</li>
       <li>v0.11.0: wind speed on the Site page shown two ways side by side: the code value, and the site's 50-year wind worked out from its ERA5 weather record since 1940 (Gumbel fit, hourly wind and gust routes, 90% range, full working). Choose which one goes to the building; the app warns when the code value is below the record.</li>
       <li>v0.10.0: live satellite map on the Site page when the app runs from its own web address: search a place, tap or drag the pin, My location, and <b>Use this point</b> fills in the coordinates, altitude and country. Optional Google Maps with your own key (Start page).</li>
@@ -213,7 +214,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
         <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn" id="tAi">AI terrain from satellite image</button><button type="button" class="btn ghost" id="tSug">Quick sea check</button></div>
         <div id="tAiOut" class="note" role="status"></div>
-        <p class="note" style="margin:0 0 6px">After setting these, press <b>Apply to the building</b> (right) so pressures and member loads use them.</p>
+        <p class="note" style="margin:0 0 6px">The categories below go straight to the Pressures and Member loads pages, each with its own wind direction.</p>
         <div id="tSugOut" class="note" role="status"></div>
         <div class="grid"><label>θ = 0°, left long wall<select id="cd0"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 90°, front gable<select id="cd90"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 180°, right long wall<select id="cd180"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 270°, back gable<select id="cd270"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label></div>
         
@@ -340,7 +341,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
       <h2 style="margin-top:16px">Wind</h2>
       <div class="grid">
         <label><span>v<sub>b,0</sub> (m/s)</span><input id="vb0" type="number" step="0.5" min="10" max="60" value="26"></label>
-        <label>Terrain category<select id="cat"><option>0</option><option>I</option><option selected>II</option><option>III</option><option>IV</option></select></label>
+        <label><span id="catLbl">Terrain category</span><select id="cat"><option>0</option><option>I</option><option selected>II</option><option>III</option><option>IV</option></select></label>
         <label><span>c<sub>dir</sub></span><input id="cdir" type="number" step="0.05" min="0.5" max="1" value="1"></label>
         <label><span>c<sub>season</sub></span><input id="cseason" type="number" step="0.05" min="0.5" max="1" value="1"></label>
       </div>

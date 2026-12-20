@@ -1,13 +1,13 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.12.1';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
 const fmt = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
 function readParams() {
   const n = id => parseFloat($(id).value) || 0;
-  const p = { B: n('B'), L: n('L'), he: n('he'), alpha: n('alpha'), vb0: n('vb0'), cdir: n('cdir') || 1, cseason: n('cseason') || 1, cat: state.catDir[state.dir] || $('cat').value, dir: state.dir % 180, wdir: state.dir, roofCase: state.roofCase, cpi: state.cpi };
+  const p = { B: n('B'), L: n('L'), he: n('he'), alpha: n('alpha'), vb0: n('vb0'), cdir: n('cdir') || 1, cseason: n('cseason') || 1, cat: state.catDir[state.dir] || ($('scat') && $('scat').value) || $('cat').value, dir: state.dir % 180, wdir: state.dir, roofCase: state.roofCase, cpi: state.cpi };
   p.B = Math.max(p.B, 3); p.L = Math.max(p.L, 3); p.he = Math.max(p.he, 1); p.alpha = Math.min(Math.max(p.alpha, 0), 60);
   return p;
 }
@@ -291,11 +291,12 @@ $('skUse').onclick = () => {
 
 // ---------- wiring ----------
 function update() {
-  P = readParams(); R = EC.calc(P); buildPieces(); renderResults(); if (state.page === 'press') draw3D();
+  P = readParams(); $('cat').value = P.cat; $('catLbl').textContent = `Terrain category, θ = ${state.dir}°`; R = EC.calc(P); buildPieces(); renderResults(); if (state.page === 'press') draw3D();
   if (state.page === 'press' && state.view === 'vtun') setupTunnel();
   hooks.forEach(f => f());
 }
 const hooks = [];
+for (const ev of ['input', 'change']) $('cat').addEventListener(ev, e => { e.stopPropagation(); if (state.catDir[state.dir] === $('cat').value) return; if (window.SITE) SITE.setDirCats({ [state.dir]: $('cat').value }); else { state.catDir[state.dir] = $('cat').value; update(); } });
 $('form').addEventListener('input', update); $('form').addEventListener('change', update); $('form').addEventListener('submit', e => e.preventDefault());
 const segSync = (attr, key, conv) => document.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => {
   state[key] = conv(b.dataset[attr]); document.querySelectorAll(`[data-${attr}]`).forEach(x => x.setAttribute('aria-pressed', x.dataset[attr] === b.dataset[attr])); update();
