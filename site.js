@@ -129,7 +129,7 @@ $('locIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prevent
 for (const id of ['lat', 'lng']) $(id).addEventListener('change', () => { setSite(parseFloat($('lat').value), parseFloat($('lng').value)); centerOn(); });
 
 // ---------- wind speed ----------
-$('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') + '<option value="other">Other country or local code</option>';
+$('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') + '<option value="other">Other country: type its code value</option>';
 function naUI() {
   const c = NA[$('na').value], z = $('zone');
   $('zoneRow').hidden = !(c && c.zones); $('mapRow').hidden = !(c && c.map); $('otherRow').hidden = !!c;
@@ -144,7 +144,7 @@ function calcV() {
   if (!c) {
     const sg = SUG[site.country], x = parseFloat($('gust').value), gt = $('gtype').value;
     $('sugBox').hidden = !sg;
-    if (sg) $('sugBox').innerHTML = `<b>Suggested for ${site.country}</b><span class="flag">VERIFY</span><br><b class="v">${sg.v} m/s</b> ${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}${sg.type === 'gust' ? ` → v<sub>b,0</sub> ≈ ${(sg.v / 1.43).toFixed(1)} m/s` : ''}<details style="margin-top:4px"><summary>Source and basis</summary>${sg.ref}. ${sg.basis}</details><button type="button" class="btn ghost" id="sugUse" style="margin-top:6px">Use suggested value</button>`;
+    if (sg) $('sugBox').innerHTML = `<b>Estimate for ${site.country}:</b> <b class="v">${sg.v} m/s</b> ${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}<span class="flag">VERIFY</span> <button type="button" class="btn" id="sugUse" style="min-height:36px;margin:4px 0">Use it</button><details><summary>Where it comes from</summary>${sg.ref}. ${sg.basis}</details>`;
     if (sg) $('sugUse').onclick = () => { $('gust').value = sg.v; $('gtype').value = sg.type; delete $('gust').dataset.touched; calcV(); save(); };
     if (x > 0 && gt === 'gust') { v = x / 1.43; how = `3-second gust ${x} m/s ÷ 1.43 (gust to 10-minute mean, open terrain) = ${v.toFixed(2)} m/s.`; }
     else if (x > 0) { v = x; how = `10-minute mean basic wind velocity v<sub>b,0</sub> = ${x} m/s from the local code.`; }
@@ -166,10 +166,18 @@ function calcV() {
   if ($('vsrc').value === 'era' && E) { v = E.vb; how = `ERA5 weather record (${E.y0} to ${E.y1}, ${E.n} years): 50-year value v<sub>b,0</sub> = ${E.vb.toFixed(2)} m/s. Code value for comparison: ${site.vCode ? site.vCode.toFixed(2) + ' m/s' : 'not set'}.`; }
   else if ($('vsrc').value === 'era') how = '<b>No ERA5 value for this site yet: press Compute below.</b> Using the code value: ' + how;
   $('vHow').innerHTML = how; $('vOut').textContent = v ? v.toFixed(2) + ' m/s' : '–'; site.vb0 = v;
+  const era = $('vsrc').value === 'era';
+  $('srcCode').hidden = era; $('srcEra').hidden = !era;
+  document.querySelectorAll('.srcseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === $('vsrc').value)));
+  const zc = NA[$('na').value];
+  $('vSrcTxt').textContent = era ? (E ? `From the weather record (ERA5, ${E.y0} to ${E.y1})` : 'Weather record not computed yet: showing the code value')
+    : zc ? `From ${zc.ref}${zc.zones ? ', ' + zc.zones[+$('zone').value || 0][0] : ''}`
+    : (SUG[site.country] && parseFloat($('gust').value) === SUG[site.country].v ? 'Suggested estimate for ' + site.country + ': verify' : v ? 'From your code value' : 'Type the wind speed from your code');
   return v;
 }
 ['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
 $('na').addEventListener('change', naUI);
+document.querySelectorAll('.srcseg button').forEach(b => b.onclick = () => { $('vsrc').value = b.dataset.src; calcV(); save(); });
 $('gtype').addEventListener('change', () => { calcV(); save(); });
 $('apply').onclick = () => {
   const v = calcV(); if (!v) { $('applyMsg').textContent = 'No wind speed yet.'; return; }

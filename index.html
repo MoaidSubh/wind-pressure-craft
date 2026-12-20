@@ -108,6 +108,12 @@ dialog.info::backdrop{background:#0008}dialog.info h3{font-size:22px;color:var(-
 #busy{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#06222e;color:#fff;border-radius:999px;padding:10px 20px;font:600 16px Inter,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0005}
 #busy .hg{display:inline-block;font-size:22px;animation:hg 1.6s ease-in-out infinite}@keyframes hg{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
 body.isbusy{cursor:wait}
+
+.vres{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:rgba(232,89,12,.08);margin-bottom:6px}.vres>span:first-child{font-size:14px;color:var(--mute)}#vSrcTxt{font-size:14px;font-weight:600;color:#e8590c}
+.wstep{display:flex;align-items:center;gap:8px;font-weight:600;margin:14px 0 6px}.wstep b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;font-size:14px;flex:none}
+.srcseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.srcseg button{min-height:52px;border-radius:12px;border:2px solid #e8590c;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer;padding:4px 8px}.srcseg button[aria-pressed=true]{background:#e8590c;color:#fff}
+.btn.ghost{background:var(--acc);color:#fff;border:0}
+.ibtn{background:#2b8a3e!important;border-color:#2b8a3e!important;color:#fff!important}
 </style>
 </head>
 <body>
@@ -167,6 +173,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.1: simpler Wind speed card in 3 steps: choose the source (code or weather record), set it, then apply; the design value is shown large at the top. Altitude moved to Site location, default terrain to the Terrain card. All command buttons red, info buttons green.</li>
       <li>v0.13.0: easier to use: each group of functions has its own frame colour and a big coloured title; explanations open in a pop-up from the ⓘ button; an hourglass shows while the app is working; the AI card shows which AI is active, and the selector always matches it.</li>
       <li>v0.12.1: terrain per wind direction now goes straight to the Pressures and Member loads pages; the Pressures terrain box shows and changes the category for the selected wind direction. The old coastline note no longer contradicts the AI result.</li>
       <li>v0.12.0: AI terrain from satellite image: the app loads the satellite photo within 5 km of the site, draws the four upwind sectors, and Gemini suggests the terrain category for each wind direction with what it sees. You check the image and change any direction.</li>
@@ -229,11 +236,18 @@ body.isbusy{cursor:wait}
         <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: Gemini (your key, Start page) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
         <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
         <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
+        <label style="margin-bottom:8px">Default for directions not set below<select id="scat">
+          <option value="0">0: sea or coast</option>
+          <option value="I">I: flat, no obstacles</option>
+          <option value="II" selected>II: low vegetation</option>
+          <option value="III">III: suburbs, villages, forest</option>
+          <option value="IV">IV: town centre</option>
+        </select></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn" id="tAi">AI terrain from satellite image</button><button type="button" class="btn ghost" id="tSug">Quick sea check</button></div>
         <div id="tAiOut" class="note" role="status"></div>
         <p class="note" style="margin:0 0 6px">The categories below go straight to the Pressures and Member loads pages, each with its own wind direction.</p>
         <div id="tSugOut" class="note" role="status"></div>
-        <div class="grid"><label>θ = 0°, left long wall<select id="cd0"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 90°, front gable<select id="cd90"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 180°, right long wall<select id="cd180"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 270°, back gable<select id="cd270"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label></div>
+        <div class="grid"><label>θ = 0°, left long wall<select id="cd0"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 90°, front gable<select id="cd90"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 180°, right long wall<select id="cd180"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 270°, back gable<select id="cd270"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label></div>
         
       </div>
     </div>
@@ -261,42 +275,39 @@ body.isbusy{cursor:wait}
           <label>Longitude<input id="lng" type="number" step="0.000001"></label>
         </div>
         <p style="margin:10px 0 0">Country: <b id="country">not set</b></p>
+        <label style="margin-top:8px">Site altitude above sea level (m)<input id="alt" type="number" step="1" min="0" value="0"></label>
       </form>
       <form class="card grp g-wind" id="wform" autocomplete="off" style="margin-top:12px">
         <h2 class="gt">Wind speed</h2>
-        <label>National Annex<select id="na"></select></label>
-        <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
-        <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (m/s)</span><input id="vmap" type="number" step="0.1"></label>
-        <div id="otherRow" style="margin-top:8px">
-          <div class="sug" id="sugBox" hidden></div>
-          <div class="grid">
-            <label><span>Wind speed from your code (m/s)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
-            <label><span>Type of speed</span><select id="gtype"><option value="mean">10-minute mean (EN style v<sub>b,0</sub>)</option><option value="gust">3-second gust (ASCE 7, SBC 301 style)</option></select></label>
+        <div class="vres"><span>Design wind speed v<sub>b,0</sub></span><b class="big" id="vOut">–</b><span id="vSrcTxt"></span></div>
+        <p class="wstep"><b>1</b> Where should the wind speed come from?</p>
+        <div class="srcseg" role="group" aria-label="Source of the wind speed"><button type="button" data-src="code" aria-pressed="true">From the code</button><button type="button" data-src="era" aria-pressed="false">From the weather record</button></div>
+        <select id="vsrc" hidden><option value="code">Code value</option><option value="era">Weather record value (ERA5)</option></select>
+        <div id="srcCode">
+          <p class="wstep"><b>2</b> Choose the code and zone</p>
+          <label>Code (National Annex)<select id="na"></select></label>
+          <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
+          <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (m/s)</span><input id="vmap" type="number" step="0.1"></label>
+          <div id="otherRow" style="margin-top:8px">
+            <div class="sug" id="sugBox" hidden></div>
+            <div class="grid">
+              <label><span>Wind speed from your code (m/s)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
+              <label><span>Type of speed</span><select id="gtype"><option value="mean">10-minute mean</option><option value="gust">3-second gust</option></select></label>
+            </div>
           </div>
         </div>
-        <label style="margin-top:8px">Site altitude above sea level (m)<input id="alt" type="number" step="1" min="0" value="0"></label>
-        <p class="note">Read the altitude from Google Maps (terrain layer) or a survey. It changes v<sub>b,0</sub> in the UK, Irish and Italian annexes.</p>
-        <label style="margin-top:8px">Terrain category (default for all directions)<select id="scat">
-          <option value="0">0: sea or coastal area exposed to the open sea</option>
-          <option value="I">I: lakes or flat land with no obstacles</option>
-          <option value="II" selected>II: low vegetation, isolated obstacles 20 heights apart</option>
-          <option value="III">III: suburbs, villages, forest</option>
-          <option value="IV">IV: towns with 15% of area covered by buildings over 15 m</option>
-        </select></label>
-        <div class="erabox" id="eraBox">
-          <h3 style="margin:0 0 4px;font-size:16px">Code value and weather record, side by side</h3>
-          <p class="note" style="margin:0 0 8px">The app reads the site's wind record since 1940 (ERA5 reanalysis, about 30 km grid) and works out the 50-year wind speed, the same return period as v<sub>b,0</sub> in EN 1991-1-4.</p>
-          <button type="button" class="btn ghost" id="eraGo">Compute from the weather record</button>
+        <div id="srcEra" hidden>
+          <p class="wstep"><b>2</b> Read the site's wind record since 1940</p>
+          <button type="button" class="btn" id="eraGo">Compute from the weather record</button>
           <div id="eraMsg" class="note" role="status"></div>
-          <div id="eraCmp"></div>
           <div id="eraOut"></div>
-          <label style="margin-top:8px">Value used for design<select id="vsrc"><option value="code">Code value (above)</option><option value="era">Weather record value (ERA5)</option></select></label>
         </div>
-        <div class="kpis" style="margin:14px 0 6px"><div><span>Basic wind velocity v<sub>b,0</sub></span><b class="big" id="vOut">–</b></div></div>
-        <p class="note" id="vHow"></p>
-        <button type="button" class="btn" id="apply" style="margin-top:8px">Apply to the building</button>
+        <div id="eraCmp"></div>
+        <details class="note" style="margin-top:8px"><summary>How v<sub>b,0</sub> is worked out</summary><p id="vHow" style="margin:4px 0 0"></p></details>
+        <p class="wstep"><b>3</b> Send it to the building</p>
+        <button type="button" class="btn" id="apply">Apply to the building</button>
         <p class="note" id="applyMsg" role="status"></p>
-        <p class="note">Zone values are from the National Annexes as published. Check them against the current annex and its zone map before design.</p>
+        <p class="note">EN 1991-1-4 uses v<sub>b,0</sub>, the 10-minute mean wind speed at 10 m height in open country (terrain II) with a 50-year return period. Choose <b>From the code</b> to take it from a National Annex zone or your own country's code. If your code gives a 3-second gust (as in ASCE 7 or SBC 301), the app divides it by 1.43. Choose <b>From the weather record</b> to work it out from the site's ERA5 wind record since 1940. Once computed, the two values are compared. Zone values are from the National Annexes as published: check them against the current annex before design.</p>
       </form>
     </aside>
   </div>
