@@ -61,6 +61,17 @@ $('gemAct').onclick = async () => {
 $('gemDel').onclick = () => { for (const k of Object.keys(gem)) delete gem[k]; gsave(); $('apiKey').value = ''; $('gemMsg').style.color = ''; $('gemMsg').textContent = 'Key removed from this device.'; refresh(); };
 $('aiProv').onchange = () => { gem.prov = $('aiProv').value; gsave(); if (gem.prov === 'gemini' && !gem.key) $('gemMsg').textContent = 'Paste your Gemini key and press Activate.'; refresh(); };
 refresh();
+// For other modules: Gemini with an image and no web search (terrain from the satellite image).
+window.AIX = {
+  hasGemini: () => !!gem.key,
+  async vision(text, blob) {
+    const parts = [{ text }, { inline_data: { mime_type: blob.type || 'image/jpeg', data: await b64(blob) } }];
+    const j = await gemFetch(`models/${gem.model || 'gemini-2.5-flash'}:generateContent`, { contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
+    const out = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const v = parseJSON(out); if (!v) throw new Error('Gemini did not return readable data');
+    return v;
+  }
+};
 (window.claude ? claude.use('sample') : Promise.resolve(null)).then(s => { sample = s; refresh(); }).catch(() => {});
 $('aiImg').onchange = e => { img = e.target.files[0] || null; $('aiImgName').textContent = img ? img.name || 'screenshot added' : ''; };
 const SCHEMA = `Reply with JSON only, no prose, exactly this shape:
