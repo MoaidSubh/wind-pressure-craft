@@ -160,26 +160,31 @@ function calcV() {
     else { v = vm; how = `${c.ref}: v<sub>b,0</sub> = ${vm} m/s`; }
   }
   if (c && c.note) how += `<br>${c.note}`;
+  site.vCode = v;
+  const E = T.era && T.era.ok && T.era.lat === site.lat && T.era.lng === site.lng ? T.era : null;
+  if (T.eraCompare) T.eraCompare(v, E);
+  if ($('vsrc').value === 'era' && E) { v = E.vb; how = `ERA5 weather record (${E.y0} to ${E.y1}, ${E.n} years): 50-year value v<sub>b,0</sub> = ${E.vb.toFixed(2)} m/s. Code value for comparison: ${site.vCode ? site.vCode.toFixed(2) + ' m/s' : 'not set'}.`; }
+  else if ($('vsrc').value === 'era') how = '<b>No ERA5 value for this site yet: press Compute below.</b> Using the code value: ' + how;
   $('vHow').innerHTML = how; $('vOut').textContent = v ? v.toFixed(2) + ' m/s' : '–'; site.vb0 = v;
   return v;
 }
-['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
+['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
 $('na').addEventListener('change', naUI);
 $('gtype').addEventListener('change', () => { calcV(); save(); });
 $('apply').onclick = () => {
   const v = calcV(); if (!v) { $('applyMsg').textContent = 'No wind speed yet.'; return; }
   $('vb0').value = v.toFixed(2); $('cat').value = $('scat').value;
   for (const d of [0, 90, 180, 270]) T.state.catDir[d] = $('cd' + d).value;
-  site.applied = { v, cat: $('scat').value, zone: $('na').value + (NA[$('na').value]?.zones ? ', ' + NA[$('na').value].zones[+$('zone').value][0] : '') };
+  site.applied = { v, cat: $('scat').value, zone: $('vsrc').value === 'era' && T.era && T.era.ok ? 'ERA5 50-year value (weather record)' : $('na').value + (NA[$('na').value]?.zones ? ', ' + NA[$('na').value].zones[+$('zone').value][0] : '') };
   $('vb0').dispatchEvent(new Event('input', { bubbles: true }));
   $('applyMsg').textContent = `Applied: v_b,0 = ${v.toFixed(2)} m/s, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
   save();
 };
-function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
+function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
 function restore() {
   let s; try { s = JSON.parse(localStorage.getItem('wt-site') || 'null'); } catch (e) {}
   if (!s) { naUI(); return; }
-  for (const k of ['alt', 'vmap', 'gust', 'gtype', 'orient', 'scat']) if (s[k] != null) $(k).value = s[k];
+  for (const k of ['alt', 'vmap', 'gust', 'gtype', 'vsrc', 'orient', 'scat']) if (s[k] != null) $(k).value = s[k];
   if (s.cd) [0, 90, 180, 270].forEach((d, i) => { $('cd' + d).value = s.cd[i] || ''; T.state.catDir[d] = s.cd[i] || ''; });
   if (s.na) $('na').value = s.na; naUI(); if (s.zone) $('zone').value = s.zone; calcV();
   if (s.gust) $('gust').dataset.touched = 1;

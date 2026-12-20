@@ -85,6 +85,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 #diag{width:100%;height:auto;display:block;color:var(--ink)}
 .press-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:0 14px 14px;max-width:1500px;margin:0 auto}
 @media(max-width:900px){.press-main{grid-template-columns:minmax(0,1fr)}}
+/* era */.erabox{border:2px solid #0e7c9a;border-radius:12px;padding:10px 12px;margin-top:12px;background:rgba(14,124,154,.05)}.cmp2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cmp2>div{background:var(--panel);border-radius:10px;padding:8px 10px;border:1px solid #c9d6db}.cmp2 b{font-size:20px;display:block}.cmp2 span{font-size:12px;color:#55707a}.eratab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.eratab td{padding:3px 4px;border-bottom:1px solid #e1e9ec}.eratab td:last-child{text-align:right;font-weight:600}
 #lmap{width:100%;height:min(66vh,620px);border-radius:10px;z-index:0}.lmbar{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.lmbar input{flex:1;min-width:180px}#lmRes{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.lmr{text-align:left;border:1px solid #c9d6db;background:var(--panel);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}.lmpick{border:2px solid #1e88ff;border-radius:12px;padding:10px 12px;margin-top:8px;background:rgba(30,136,255,.06)}
 #map{display:block;width:100%;height:min(66vh,620px);background:#bfe3ee;border-radius:10px;touch-action:none;cursor:crosshair}
 #map path{fill:#fbfbf2;stroke:#7a8f97;stroke-width:var(--sw,.6)}#map path.sel{fill:#ffd6e6}
@@ -151,6 +152,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
   <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
     <h3 style="font-size:18px">Version <span class="appver"></span></h3>
     <ul>
+      <li>v0.11.0: wind speed on the Site page shown two ways side by side: the code value, and the site's 50-year wind worked out from its ERA5 weather record since 1940 (Gumbel fit, hourly wind and gust routes, 90% range, full working). Choose which one goes to the building; the app warns when the code value is below the record.</li>
       <li>v0.10.0: live satellite map on the Site page when the app runs from its own web address: search a place, tap or drag the pin, My location, and <b>Use this point</b> fills in the coordinates, altitude and country. Optional Google Maps with your own key (Start page).</li>
       <li>v0.9.1: AI site finder fix: reads the answer even when it comes wrapped in text or citations, asks the AI again to tidy it into data if needed, and shows the raw answer when it still fails.</li>
       <li>v0.9.0: AI activation on the Start page: enter a Google Gemini API key (kept on this device), Activate and test it, and choose Claude or Gemini for the site finder.</li>
@@ -259,6 +261,15 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
           <option value="III">III: suburbs, villages, forest</option>
           <option value="IV">IV: towns with 15% of area covered by buildings over 15 m</option>
         </select></label>
+        <div class="erabox" id="eraBox">
+          <h3 style="margin:0 0 4px;font-size:16px">Code value and weather record, side by side</h3>
+          <p class="note" style="margin:0 0 8px">The app reads the site's wind record since 1940 (ERA5 reanalysis, about 30 km grid) and works out the 50-year wind speed, the same return period as v<sub>b,0</sub> in EN 1991-1-4.</p>
+          <button type="button" class="btn ghost" id="eraGo">Compute from the weather record</button>
+          <div id="eraMsg" class="note" role="status"></div>
+          <div id="eraCmp"></div>
+          <div id="eraOut"></div>
+          <label style="margin-top:8px">Value used for design<select id="vsrc"><option value="code">Code value (above)</option><option value="era">Weather record value (ERA5)</option></select></label>
+        </div>
         <div class="kpis" style="margin:14px 0 6px"><div><span>Basic wind velocity v<sub>b,0</sub></span><b class="big" id="vOut">–</b></div></div>
         <p class="note" id="vHow"></p>
         <button type="button" class="btn" id="apply" style="margin-top:8px">Apply to the building</button>
@@ -439,6 +450,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 <script src="ai.js"></script>
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="livemap.js"></script>
+<script src="era5.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
