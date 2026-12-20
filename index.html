@@ -94,6 +94,20 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 .sug{border:2px solid #ff2e7e;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:rgba(255,46,126,.06);font-size:14px;line-height:1.45}.sug b.v{font-size:20px}.sug .flag{display:inline-block;background:#ffb020;color:#1a1200;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700;margin-left:6px}.tsug{display:inline-block;align-self:flex-start;background:#e6f6ec;color:#0d5a2a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;margin-left:4px}.flash{animation:fl 1.2s}@keyframes fl{0%{box-shadow:0 0 0 4px #ff2e7e}100%{box-shadow:0 0 0 0 transparent}}
 .sgrid{grid-template-columns:minmax(0,1fr) 380px}@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
 .lc-wrap{max-width:1500px;margin:0 auto;padding:0 14px 10px}
+
+/* function groups: own frame colour and big coloured title */
+.g-site{--g:#1c6dd0}.g-ai{--g:#0b8a8f}.g-wind{--g:#e8590c}.g-terr{--g:#2b8a3e}.g-bldg{--g:#7048e8}.g-res{--g:#d6336c}.g-loads{--g:#a0522d}.g-exp{--g:#495057}.g-set{--g:#3b5bdb}
+.grp{border:3px solid var(--g)!important;border-top-width:10px!important}
+.gt{font-size:24px!important;color:var(--g)!important;letter-spacing:.2px;margin:0 0 10px!important;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gt .ibtn{margin-left:auto}
+.ibtn{width:36px;height:36px;min-height:36px;border-radius:50%;border:2px solid var(--g,var(--acc));background:var(--panel);color:var(--g,var(--acc));font:700 18px Georgia,serif;cursor:pointer;padding:0;flex:none}
+.activeai{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:rgba(11,138,143,.08)}
+.activeai b.on{background:#0b8a8f;color:#fff;border-radius:8px;padding:3px 10px}.activeai b.off{background:#c4124f;color:#fff;border-radius:8px;padding:3px 10px}
+dialog.info{max-width:min(640px,92vw);border:0;border-top:10px solid var(--g,#0b8a8f);border-radius:14px;padding:18px 20px;background:var(--panel);color:var(--ink);box-shadow:0 10px 40px #0006}
+dialog.info::backdrop{background:#0008}dialog.info h3{font-size:22px;color:var(--g,#0b8a8f);margin:0 0 10px}dialog.info p{font-size:16px;line-height:1.55;margin:0 0 10px}
+#busy{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#06222e;color:#fff;border-radius:999px;padding:10px 20px;font:600 16px Inter,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0005}
+#busy .hg{display:inline-block;font-size:22px;animation:hg 1.6s ease-in-out infinite}@keyframes hg{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+body.isbusy{cursor:wait}
 </style>
 </head>
 <body>
@@ -131,27 +145,29 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
     <div class="card"><h3>3. Read face pressures</h3><p>The 3D model is coloured by Eurocode zones A to J, with q<sub>p</sub>, every calculation step and net pressure for both internal pressure cases.</p><a href="#model">See the 3D zones</a></div>
     <div class="card"><h3>4. Get member loads</h3><p>Set bay, end bay, end wall column, purlin and girt spacing. Pick a frame, wind column, purlin or girt to see it on plan with its tributary strip, line loads, reactions and moment.</p><a href="#loads">Open member loads</a></div>
   </div>
-  <div class="limits card aicard" id="aiSet" style="max-width:1264px;margin:0 auto 14px">
-    <h3 style="font-size:18px">AI activation</h3>
+  <div class="limits card grp g-ai" id="aiSet" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">AI activation</h2>
+    <div class="activeai" id="activeAI" role="status"></div>
     <p>The AI site finder (Site page) can use <b>Claude</b>, which is built in and needs no key, or <b>Google Gemini</b> with your own free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
     <div class="grid" style="max-width:720px">
       <label>Gemini API key<input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
-      <label>AI used by the site finder<select id="aiProv"><option value="claude">Claude (built in)</option><option value="gemini">Google Gemini (your key)</option></select></label>
+      <label>AI to use<select id="aiProv"><option value="gemini">Google Gemini (your key)</option><option value="claude">Claude (only inside the Claude app)</option></select></label>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gemAct">Activate and test Gemini</button><button type="button" class="btn ghost" id="gemDel">Remove key</button></div>
     <p class="note" id="gemMsg" role="status" style="font-size:15px"></p>
     <p class="note">The key is saved only in this browser on this device. It is never sent anywhere except to Google when the app calls Gemini.</p>
   </div>
-  <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
-    <h3 style="font-size:18px">Map on the Site page</h3>
+  <div class="limits card grp g-site" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">Map on the Site page</h2>
     <p>With no key, the Site page uses a free satellite map (Esri imagery, OpenStreetMap search, Copernicus altitude). To use <b>Google Maps</b> instead, paste a Google Maps API key with <b>Maps JavaScript API</b>, <b>Geocoding API</b> and <b>Elevation API</b> turned on (<a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>). Limit the key to this app's web address.</p>
     <div class="grid" style="max-width:720px"><label>Google Maps API key<input id="gmKey" type="password" autocomplete="off" placeholder="AIza…"></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gmSave">Save key</button><button type="button" class="btn ghost" id="gmDel">Remove key</button></div>
     <p class="note" id="gmMsg" role="status" style="font-size:15px"></p>
   </div>
-  <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
-    <h3 style="font-size:18px">Version <span class="appver"></span></h3>
+  <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.0: easier to use: each group of functions has its own frame colour and a big coloured title; explanations open in a pop-up from the ⓘ button; an hourglass shows while the app is working; the AI card shows which AI is active, and the selector always matches it.</li>
       <li>v0.12.1: terrain per wind direction now goes straight to the Pressures and Member loads pages; the Pressures terrain box shows and changes the category for the selected wind direction. The old coastline note no longer contradicts the AI result.</li>
       <li>v0.12.0: AI terrain from satellite image: the app loads the satellite photo within 5 km of the site, draws the four upwind sectors, and Gemini suggests the terrain category for each wind direction with what it sees. You check the image and change any direction.</li>
       <li>v0.11.0: wind speed on the Site page shown two ways side by side: the code value, and the site's 50-year wind worked out from its ERA5 weather record since 1940 (Gumbel fit, hourly wind and gust routes, 90% range, full working). Choose which one goes to the building; the app warns when the code value is below the record.</li>
@@ -185,7 +201,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 <section class="page" id="pg-site">
   <div class="lgrid sgrid">
     <div>
-    <div class="card" style="padding:10px">
+    <div class="card grp g-site" style="padding:10px">
+      <h2 class="gt">Site map</h2>
       <div id="lmWrap" hidden>
         <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
         <div id="lmRes"></div>
@@ -207,8 +224,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
       <p class="note">This is the offline map used inside Claude, where the sandbox blocks map services. Open the app from its own web address for the satellite map with search. Here, tap the map for an approximate site, or paste coordinates from Google Maps for the exact point.</p>
       </div>
     </div>
-      <div class="card" id="terrCard" style="margin-top:12px">
-        <h2>Terrain per wind direction</h2>
+      <div class="card grp g-terr" id="terrCard" style="margin-top:12px">
+        <h2 class="gt">Terrain per wind direction</h2>
         <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: Gemini (your key, Start page) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
         <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
         <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
@@ -221,8 +238,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
       </div>
     </div>
     <aside>
-      <div class="card aicard" id="aiCard">
-        <h2>Find the site with AI <span class="flag" style="background:#0e7c9a;color:#fff" id="aiWho">AI</span></h2>
+      <div class="card grp g-ai" id="aiCard">
+        <h2 class="gt">Find the site with AI <span class="flag" style="background:#0e7c9a;color:#fff" id="aiWho">AI</span></h2>
         <p class="note" style="margin:0 0 8px">Type the place in any language (town, district, road, landmark, or "industrial city of Hassia, Homs"), and/or add a screenshot of Google Maps. The AI searches the web for the coordinates, altitude, the land around the site and the wind speed in the local code.</p>
         <textarea id="aiQ" rows="2" placeholder="e.g. Sheikh Najjar industrial city, Aleppo, Syria"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
@@ -233,8 +250,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
         <p class="note" id="aiMsg" role="status"></p>
         <div id="aiOut"></div>
       </div>
-      <form class="card" id="sform" autocomplete="off" style="margin-top:12px">
-        <h2>Site location</h2>
+      <form class="card grp g-site" id="sform" autocomplete="off" style="margin-top:12px">
+        <h2 class="gt">Site location</h2>
         <label>Google Maps link or coordinates<input id="locIn" placeholder="35.5953, 36.1769  or a full Google Maps link"></label>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="locUse">Use location</button><a class="btn ghost" id="gmap" href="https://www.google.com/maps" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Open in Google Maps</a></div>
         <p class="note" id="locMsg" role="status"></p>
@@ -244,7 +261,9 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
           <label>Longitude<input id="lng" type="number" step="0.000001"></label>
         </div>
         <p style="margin:10px 0 0">Country: <b id="country">not set</b></p>
-        <h2 style="margin-top:16px">Wind speed</h2>
+      </form>
+      <form class="card grp g-wind" id="wform" autocomplete="off" style="margin-top:12px">
+        <h2 class="gt">Wind speed</h2>
         <label>National Annex<select id="na"></select></label>
         <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
         <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (m/s)</span><input id="vmap" type="number" step="0.1"></label>
@@ -330,15 +349,15 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 
   
   <aside>
-    <form class="card" id="form" autocomplete="off">
-      <h2>Building</h2>
+    <form class="card grp g-bldg" id="form" autocomplete="off">
+      <h2 class="gt">Building</h2>
       <div class="grid">
         <label>Span B (m)<input id="B" type="number" step="0.5" min="6" max="120" value="30"></label>
         <label>Length L (m)<input id="L" type="number" step="0.5" min="6" max="300" value="60"></label>
         <label>Eave height (m)<input id="he" type="number" step="0.1" min="2" max="30" value="8"></label>
         <label>Roof pitch (°)<input id="alpha" type="number" step="0.1" min="1" max="45" value="10"></label>
       </div>
-      <h2 style="margin-top:16px">Wind</h2>
+      <h2 class="gt g-wind" style="margin-top:16px">Wind</h2>
       <div class="grid">
         <label><span>v<sub>b,0</sub> (m/s)</span><input id="vb0" type="number" step="0.5" min="10" max="60" value="26"></label>
         <label><span id="catLbl">Terrain category</span><select id="cat"><option>0</option><option>I</option><option selected>II</option><option>III</option><option>IV</option></select></label>
@@ -347,7 +366,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
       </div>
     </form>
   </aside>
-  <div class="card" style="grid-column:1/-1">
+  <div class="card grp g-res" style="grid-column:1/-1">
+      <h2 class="gt">Results</h2>
       <div class="kpis">
         <div><span>Peak velocity pressure q<sub>p</sub>(z<sub>e</sub>)</span><b class="big" id="kQp">–</b></div>
         <div><span>Worst suction</span><b class="big" id="kMin">–</b></div>
@@ -369,8 +389,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 </div></div>
   <div class="lgrid">
     <aside>
-      <form class="card" id="lform" autocomplete="off">
-        <h2>Structure layout</h2>
+      <form class="card grp g-loads" id="lform" autocomplete="off">
+        <h2 class="gt">Structure layout</h2>
         <p class="note" id="geoSum" style="margin:0 0 10px"></p>
         <div class="grid">
           <label>Bay spacing (m)<input id="s" type="number" step="0.5" min="3" max="15" value="7.5"></label>
@@ -386,8 +406,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
         </div>
         <div class="grid" id="msel" style="margin-top:10px"></div>
       </form>
-      <form class="card" id="xform" autocomplete="off">
-        <h2>Member depths</h2>
+      <form class="card grp g-exp" id="xform" autocomplete="off">
+        <h2 class="gt">Member depths</h2>
         <p class="note" style="margin:0 0 10px">The cladding is the outer skin. Girts and purlins sit on the outside of the frame, so the frame centrelines move inward by the girt or purlin depth plus half the member depth.</p>
         <div class="grid">
           <label>Girt depth (mm)<input id="gd" type="number" step="10" min="0" value="200"></label>
@@ -407,8 +427,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
         </details>
       </form>
     </aside>
-    <div class="card">
-      <h2 id="mTitle">Member</h2>
+    <div class="card grp g-res">
+      <h2 class="gt" id="mTitle">Member</h2>
       <canvas id="cplan" aria-label="Plan or elevation showing zones, members and the selected member with its tributary strip"></canvas>
       <p class="note" id="planNote"></p>
       <div class="stats" id="mStats"></div>
@@ -417,8 +437,8 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
       <p class="note">Line load = net pressure integrated over the tributary strip, so a strip that crosses zone boundaries gets a weighted value. Sign: + towards the surface (inward), − away from it (outward, uplift on roofs). Reactions and moment assume a simply supported single span.</p>
       <h3 style="font-size:18px;margin:16px 0 6px">Centreline geometry for export</h3>
       <div class="scroll"><table id="geoT"><thead><tr><th>Member</th><th>Start x, y, z (m)</th><th>End x, y, z (m)</th><th>Length (m)</th></tr></thead><tbody></tbody></table></div>
-      <div class="exp" style="margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px">
-        <h3 style="font-size:18px;margin:0 0 8px">Export to design software</h3>
+      <div class="exp grp g-exp" style="margin:14px 0;padding:14px;border-radius:12px">
+        <h2 class="gt">Export to design software</h2>
         <p class="note" style="margin:0 0 10px">One file with this member's centreline geometry, supports, placeholder sections and all 12 wind cases as separate load cases.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button type="button" class="btn" data-exp="staad">STAAD.Pro file (.std)</button>
@@ -455,6 +475,7 @@ tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
 <script src="livemap.js"></script>
 <script src="era5.js"></script>
 <script src="terrai.js"></script>
+<script src="ui.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

@@ -58,7 +58,7 @@ async function run() {
   $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
   $('tAi').disabled = true; out.textContent = 'Loading the satellite image around the site…';
   try {
-    const im = await satImage(site.lat, site.lng);
+    const im = await T.busy(satImage(site.lat, site.lng));
     out.innerHTML = `<img src="${im.url}" alt="Satellite image with wind sectors" style="width:100%;border-radius:10px;margin-top:6px"><p>Gemini is reading the image… (about 10 to 30 seconds)</p>`;
     const v = await AIX.vision(promptText(), im.blob);
     res = {};

@@ -15,8 +15,15 @@ function refresh() {
   const p = provider();
   $('aiCard').hidden = !p;
   $('aiWho').textContent = p === 'gemini' ? 'Gemini' : 'Claude';
-  $('aiProv').value = gem.prov === 'gemini' ? 'gemini' : 'claude';
+  // The selector always shows the AI that is really in use; Claude can only be chosen inside the Claude app.
+  const co = $('aiProv').querySelector('option[value=claude]');
+  co.disabled = !sample; co.textContent = sample ? 'Claude (built in)' : 'Claude (only inside the Claude app)';
+  $('aiProv').value = p || 'gemini';
   $('apiKey').placeholder = gem.key ? 'Key saved (…' + gem.key.slice(-4) + ')' : 'AIza…';
+  const box = $('activeAI');
+  if (box) box.innerHTML = 'Active AI: ' + (p === 'gemini' ? `<b class="on">Google Gemini</b> <span>${esc(gem.model || 'gemini-2.5-flash')}, key …${esc(gem.key.slice(-4))}${gem.ok === true ? ', tested ✓' : gem.ok === false ? ', <b style="color:#c4124f">last test failed</b>' : ', not tested yet'}</span>`
+    : p === 'claude' ? '<b class="on">Claude (built in)</b> <span>no key needed inside the Claude app</span>'
+    : '<b class="off">None</b> <span>Paste a Gemini key below and press Activate.</span>');
 }
 const SANDBOX_MSG = 'Google cannot be reached from inside Claude: this app page runs in a sandbox that blocks every outside website, so Gemini cannot work here even with a valid key. Your key is saved on this device and will work when the app is opened from its own web address. Until then the site finder uses Claude.';
 async function gemFetch(path, body) {
@@ -106,16 +113,16 @@ async function run() {
     let imgText = '';
     if (img) {
       $('aiMsg').textContent = 'Reading the screenshot…';
-      const r = await sample('This is a screenshot from Google Maps, probably on an iPad. Read every place name, road name, label, pin title, coordinates and any other text that helps locate the pinned or centred site. Reply in one short paragraph: the coordinates if any are visible, then the most specific place you can identify, then nearby names.', { images: [img], modelTier: 'default' });
+      const r = await T.busy(sample('This is a screenshot from Google Maps, probably on an iPad. Read every place name, road name, label, pin title, coordinates and any other text that helps locate the pinned or centred site. Reply in one short paragraph: the coordinates if any are visible, then the most specific place you can identify, then nearby names.', { images: [img], modelTier: 'default' }));
       imgText = r.text.trim();
     }
     $('aiMsg').textContent = 'Searching the web for the site, altitude, terrain and code wind speed… (up to a minute)';
-    const r1 = await sample(prompt(q, imgText), { webSearch: true, modelTier: 'complex' });
+    const r1 = await T.busy(sample(prompt(q, imgText), { webSearch: true, modelTier: 'complex' }));
     let res = parseJSON(r1.text);
     if (!res) {
       $('aiMsg').textContent = 'Tidying the AI answer into data…';
       lastRaw = r1.text;
-      const r2 = await sample(`Convert the research notes below into JSON only. No prose, no code fence, start with { and end with }. Use null where a value is unknown. Keep every URL mentioned.\n${SCHEMA}\n\nResearch notes:\n${r1.text.slice(0, 12000)}`, { modelTier: 'default', cache: false });
+      const r2 = await T.busy(sample(`Convert the research notes below into JSON only. No prose, no code fence, start with { and end with }. Use null where a value is unknown. Keep every URL mentioned.\n${SCHEMA}\n\nResearch notes:\n${r1.text.slice(0, 12000)}`, { modelTier: 'default', cache: false }));
       res = parseJSON(r2.text);
       if (!res) { lastRaw += '\n\n---\n' + r2.text; throw Object.assign(new Error('the AI reply could not be read as data'), { code: 'parse' }); }
     }

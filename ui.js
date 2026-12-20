@@ -1,0 +1,42 @@
+// Friendly-use helpers: an hourglass while the app waits, and explanations moved into pop-up windows.
+{
+const T = window.WT;
+// ---------- hourglass while waiting ----------
+const busy = document.createElement('div');
+busy.id = 'busy'; busy.hidden = true; busy.setAttribute('role', 'status');
+busy.innerHTML = '<span class="hg" aria-hidden="true">⏳</span><span>Working, please wait…</span>';
+document.body.appendChild(busy);
+let n = 0;
+const on = () => { n++; busy.hidden = false; document.body.classList.add('isbusy'); };
+const off = () => { n = Math.max(0, n - 1); if (!n) { busy.hidden = true; document.body.classList.remove('isbusy'); } };
+T.busy = p => { on(); return Promise.resolve(p).finally(off); };
+const f0 = window.fetch.bind(window);
+window.fetch = (...a) => T.busy(f0(...a)); // search, altitude, weather record, AI
+
+// ---------- explanations in pop-up windows ----------
+const dlg = document.createElement('dialog');
+dlg.className = 'info';
+dlg.innerHTML = '<h3></h3><div class="ib"></div><form method="dialog" style="text-align:right;margin-top:6px"><button class="btn">Close</button></form>';
+document.body.appendChild(dlg);
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+function open(title, html, colour) {
+  dlg.style.setProperty('--g', colour || '');
+  dlg.querySelector('h3').textContent = title; dlg.querySelector('.ib').innerHTML = html;
+  dlg.showModal();
+}
+// Static explanation paragraphs (no id, not a status line, no controls inside) leave the card;
+// an ⓘ button next to the card's title opens them.
+const cards = [...document.querySelectorAll('.grp')].reverse(); // inner groups first
+for (const card of cards) {
+  const ps = [...card.querySelectorAll('p')].filter(p => !p.id && !p.getAttribute('role') && !p.dataset.moved && !p.closest('details, .lmpick, .hero, #aiOut, #eraOut, #tAiOut, #tSugOut') && !p.querySelector('[id], input, select, button') && p.textContent.trim().length > 60 && p.closest('.grp') === card);
+  if (!ps.length) continue;
+  const head = card.querySelector('.gt');
+  const title = head ? head.childNodes[0].textContent.trim() : 'About this';
+  const html = ps.map(p => `<p>${p.innerHTML}</p>`).join('');
+  ps.forEach(p => { p.dataset.moved = 1; p.remove(); });
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'ibtn'; b.textContent = 'i'; b.title = 'Explain'; b.setAttribute('aria-label', 'Explain: ' + title);
+  b.onclick = () => open(title, html, getComputedStyle(card).getPropertyValue('--g'));
+  if (head) head.appendChild(b); else card.prepend(b);
+}
+}

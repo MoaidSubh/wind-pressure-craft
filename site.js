@@ -144,7 +144,7 @@ function calcV() {
   if (!c) {
     const sg = SUG[site.country], x = parseFloat($('gust').value), gt = $('gtype').value;
     $('sugBox').hidden = !sg;
-    if (sg) $('sugBox').innerHTML = `<b>Suggested for ${site.country}</b><span class="flag">VERIFY</span><br><b class="v">${sg.v} m/s</b> ${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}${sg.type === 'gust' ? ` → v<sub>b,0</sub> ≈ ${(sg.v / 1.43).toFixed(1)} m/s` : ''}<br>${sg.ref}. ${sg.basis}<br><button type="button" class="btn ghost" id="sugUse" style="margin-top:6px">Use suggested value</button>`;
+    if (sg) $('sugBox').innerHTML = `<b>Suggested for ${site.country}</b><span class="flag">VERIFY</span><br><b class="v">${sg.v} m/s</b> ${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}${sg.type === 'gust' ? ` → v<sub>b,0</sub> ≈ ${(sg.v / 1.43).toFixed(1)} m/s` : ''}<details style="margin-top:4px"><summary>Source and basis</summary>${sg.ref}. ${sg.basis}</details><button type="button" class="btn ghost" id="sugUse" style="margin-top:6px">Use suggested value</button>`;
     if (sg) $('sugUse').onclick = () => { $('gust').value = sg.v; $('gtype').value = sg.type; delete $('gust').dataset.touched; calcV(); save(); };
     if (x > 0 && gt === 'gust') { v = x / 1.43; how = `3-second gust ${x} m/s ÷ 1.43 (gust to 10-minute mean, open terrain) = ${v.toFixed(2)} m/s.`; }
     else if (x > 0) { v = x; how = `10-minute mean basic wind velocity v<sub>b,0</sub> = ${x} m/s from the local code.`; }
