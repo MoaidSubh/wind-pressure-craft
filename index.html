@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PEB wind tunnel</title>
+<meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0b3040);--ink:light-dark(#06222e,#e3f4f9);--mute:light-dark(#47636e,#94b6c2);--line:light-dark(#b9dbe6,#1d4a5c);--acc:#ff2e7e;--flow:light-dark(#0a7fa0,#4fe0f5);--stage:#06222e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(24px,3.2vw,36px)}h2{font-size:20px;margin-bottom:10px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:14px 18px 8px}
+header p{margin:0;color:var(--mute);font-size:14px}
+.stagewrap{background:var(--stage);border-radius:14px;overflow:hidden;position:relative;color:#e3f4f9}
+.tabs{display:flex;gap:6px;padding:8px;flex-wrap:wrap;background:#0b3040}
+.tabs button{background:transparent;color:#cfe9f1;border:1px solid #1d4a5c;border-radius:10px;min-height:44px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:#4fe0f5;color:#06222e;border-color:#4fe0f5}
+.view{display:none;position:relative}.view.on{display:block}
+canvas{display:block;width:100%;touch-action:none}
+#c3d{height:min(62vh,640px)}#ctun{aspect-ratio:300/120;background:#06222e}
+#vtun .hud,#vsk .hud{position:static;padding:10px 12px 12px}#csk{height:min(56vh,560px);background:#0a2a38;cursor:crosshair}
+.hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.chip{background:rgba(6,34,46,.82);border:1px solid #1d4a5c;border-radius:10px;padding:6px 10px;font-size:14px;color:#e3f4f9}
+.seg{display:inline-flex;border:1px solid #1d4a5c;border-radius:10px;overflow:hidden;background:rgba(6,34,46,.82)}
+.seg button{background:transparent;border:0;color:#cfe9f1;min-height:44px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#4fe0f5;color:#06222e}
+.legend{position:absolute;top:12px;right:12px;width:190px;font-size:13px}
+.bar{height:10px;border-radius:5px;background:linear-gradient(90deg,#2f6bff,#8fd3ff,#f4f7f8,#ffb08a,#ff2e3e)}
+.legend div:last-child{display:flex;justify-content:space-between;color:#94b6c2}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input,select{font:16px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{font:700 34px "Space Grotesk",sans-serif;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.kpis div span{display:block;font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:600;color:var(--mute)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.btn{min-height:44px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:600 15px Inter,sans-serif;padding:0 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+details{font-size:14px}details summary{cursor:pointer;font-weight:600;min-height:32px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0}dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#frameSvg{width:100%;height:auto;display:block}
+.skbar{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+
+nav.pages{display:flex;gap:6px;flex-wrap:wrap}
+nav.pages a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);background:var(--panel)}
+nav.pages a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.page{display:none}.page.on{display:block}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding:10px 18px 24px;max-width:1300px;margin:0 auto}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h2{font-size:clamp(30px,4vw,48px);margin-bottom:14px}
+.hero p{font-size:17px;max-width:62ch}
+.hero svg{width:100%;height:auto;border-radius:14px;background:#06222e}
+.steps3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:0 18px 18px;max-width:1300px;margin:0 auto}
+.steps3 .card h3{font-size:20px;margin-bottom:8px}.steps3 .card p{margin:0 0 12px}
+.steps3 .card a{color:var(--acc);font-weight:600}
+.limits{max-width:1300px;margin:0 auto;padding:0 18px 30px}
+.limits ul{margin:6px 0 0;padding-left:20px}
+.lcbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.lcbar .seg{background:var(--panel);border-color:var(--line)}.lcbar .seg button{color:var(--ink)}
+.lcbar .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lcbar .seg{flex-wrap:wrap}
+tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
+.lcbar span{font-size:13px;color:var(--mute)}
+.lgrid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;padding:0 14px 14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+#cplan{height:auto;aspect-ratio:16/9;background:#06222e;border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0}
+.stats div span{display:block;font-size:13px;color:var(--mute)}.stats b{font:700 24px "Space Grotesk",sans-serif}
+#diag{width:100%;height:auto;display:block;color:var(--ink)}
+.press-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:0 14px 14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.press-main{grid-template-columns:minmax(0,1fr)}}
+#lmap{width:100%;height:min(66vh,620px);border-radius:10px;z-index:0}.lmbar{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.lmbar input{flex:1;min-width:180px}#lmRes{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.lmr{text-align:left;border:1px solid #c9d6db;background:var(--panel);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}.lmpick{border:2px solid #1e88ff;border-radius:12px;padding:10px 12px;margin-top:8px;background:rgba(30,136,255,.06)}
+#map{display:block;width:100%;height:min(66vh,620px);background:#bfe3ee;border-radius:10px;touch-action:none;cursor:crosshair}
+#map path{fill:#fbfbf2;stroke:#7a8f97;stroke-width:var(--sw,.6)}#map path.sel{fill:#ffd6e6}
+.mapb{min-width:44px;background:var(--panel)!important;font-size:18px}
+.aicard{border:2px solid #0e7c9a}#aiQ{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #b9dbe5;background:#eaf6fa}.aires{border:1px solid #b9dbe5;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;line-height:1.5}.aires a{word-break:break-all}
+.sug{border:2px solid #ff2e7e;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:rgba(255,46,126,.06);font-size:14px;line-height:1.45}.sug b.v{font-size:20px}.sug .flag{display:inline-block;background:#ffb020;color:#1a1200;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700;margin-left:6px}.tsug{display:inline-block;align-self:flex-start;background:#e6f6ec;color:#0d5a2a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;margin-left:4px}.flash{animation:fl 1.2s}@keyframes fl{0%{box-shadow:0 0 0 4px #ff2e7e}100%{box-shadow:0 0 0 0 transparent}}
+.sgrid{grid-template-columns:minmax(0,1fr) 380px}@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.lc-wrap{max-width:1500px;margin:0 auto;padding:0 14px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>PEB wind tunnel <small class="appver" style="font:600 14px Inter,sans-serif;color:var(--mute);vertical-align:middle"></small></h1>
+  <nav class="pages" aria-label="Pages"><a href="#home" data-pg="home">Start</a><a href="#site" data-pg="site">Site</a><a href="#model" data-pg="press">Pressures</a><a href="#loads" data-pg="loads">Member loads</a></nav>
+</header>
+
+<section class="page" id="pg-home">
+  <div class="hero">
+    <div>
+      <h2>Wind on a steel shed, from sketch to member loads</h2>
+      <p>Describe a clear-span pre-engineered building, see how wind flows around it, read the Eurocode pressure on every outer face, then get the line loads on its frames, end wall wind columns, purlins and girts and export them to STAAD.Pro, ETABS or Robot.</p>
+      <p style="color:var(--mute);font-size:15px">Eurocode EN 1991-1-4, recommended values without a National Annex. Prototype for checking and teaching.</p>
+      <p><a class="btn" href="#model" style="display:inline-flex;align-items:center;text-decoration:none">Open the pressures page</a></p>
+    </div>
+    <svg viewBox="0 0 520 300" role="img" aria-label="A gable building with wind streamlines lifting over the roof and a vortex behind it">
+      <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#ff6b5a"/><stop offset=".35" stop-color="#f4f7f8"/><stop offset="1" stop-color="#5d93ff"/></linearGradient></defs>
+      <g stroke="#4fe0f5" stroke-width="2" fill="none" opacity=".8">
+        <path d="M0 70 C150 70 200 60 300 66 S450 80 520 78"/><path d="M0 110 C120 110 160 96 230 92 S380 104 520 112"/>
+        <path d="M0 150 C100 150 130 150 160 132 C200 104 300 104 340 128 S460 150 520 152"/><path d="M0 200 C90 200 120 205 140 190" opacity=".7"/>
+        <path d="M400 210 a28 22 0 1 1 -10 -30" opacity=".85"/><path d="M455 232 a18 14 0 1 0 6 -22" opacity=".6"/>
+      </g>
+      <path d="M150 250 V178 L255 140 L360 178 V250 Z" fill="#9a8a75"/>
+      <path d="M150 178 L255 140 L360 178" fill="none" stroke="url(#hg)" stroke-width="9" stroke-linejoin="round"/>
+      <path d="M150 250 V178" stroke="#ff2e3e" stroke-width="9"/><path d="M360 250 V178" stroke="#8fd3ff" stroke-width="9"/>
+      <line x1="20" y1="250" x2="500" y2="250" stroke="#1d4a5c" stroke-width="3"/>
+      <g fill="#e3f4f9" font-family="Inter,sans-serif" font-size="13"><text x="78" y="226">pressure</text><text x="236" y="126">suction</text><text x="378" y="238">wake vortex</text></g>
+    </svg>
+  </div>
+  <div class="steps3">
+    <div class="card"><h3>0. Place the site</h3><p>Pick the site on the map or paste a Google Maps link. The app finds the country, offers its National Annex wind zones and works out v<sub>b,0</sub> with the altitude.</p><a href="#site">Set the site</a></div>
+    <div class="card"><h3>1. Shape the building</h3><p>Type span, length, eave height and roof pitch, or draw the frame outline with Apple Pencil and let the app read the eave and pitch from your sketch.</p><a href="#sketch">Sketch the frame</a></div>
+    <div class="card"><h3>2. Run the wind tunnel</h3><p>A live 2D flow simulation shows speed, vortex shedding at the eave and ridge, and indicative surface pressure. It explains the pattern; the numbers come from the code.</p><a href="#tunnel">Open the wind tunnel</a></div>
+    <div class="card"><h3>3. Read face pressures</h3><p>The 3D model is coloured by Eurocode zones A to J, with q<sub>p</sub>, every calculation step and net pressure for both internal pressure cases.</p><a href="#model">See the 3D zones</a></div>
+    <div class="card"><h3>4. Get member loads</h3><p>Set bay, end bay, end wall column, purlin and girt spacing. Pick a frame, wind column, purlin or girt to see it on plan with its tributary strip, line loads, reactions and moment.</p><a href="#loads">Open member loads</a></div>
+  </div>
+  <div class="limits card aicard" id="aiSet" style="max-width:1264px;margin:0 auto 14px">
+    <h3 style="font-size:18px">AI activation</h3>
+    <p>The AI site finder (Site page) can use <b>Claude</b>, which is built in and needs no key, or <b>Google Gemini</b> with your own free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+    <div class="grid" style="max-width:720px">
+      <label>Gemini API key<input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
+      <label>AI used by the site finder<select id="aiProv"><option value="claude">Claude (built in)</option><option value="gemini">Google Gemini (your key)</option></select></label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gemAct">Activate and test Gemini</button><button type="button" class="btn ghost" id="gemDel">Remove key</button></div>
+    <p class="note" id="gemMsg" role="status" style="font-size:15px"></p>
+    <p class="note">The key is saved only in this browser on this device. It is never sent anywhere except to Google when the app calls Gemini.</p>
+  </div>
+  <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
+    <h3 style="font-size:18px">Map on the Site page</h3>
+    <p>With no key, the Site page uses a free satellite map (Esri imagery, OpenStreetMap search, Copernicus altitude). To use <b>Google Maps</b> instead, paste a Google Maps API key with <b>Maps JavaScript API</b>, <b>Geocoding API</b> and <b>Elevation API</b> turned on (<a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>). Limit the key to this app's web address.</p>
+    <div class="grid" style="max-width:720px"><label>Google Maps API key<input id="gmKey" type="password" autocomplete="off" placeholder="AIza…"></label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gmSave">Save key</button><button type="button" class="btn ghost" id="gmDel">Remove key</button></div>
+    <p class="note" id="gmMsg" role="status" style="font-size:15px"></p>
+  </div>
+  <div class="limits card" style="max-width:1264px;margin:0 auto 14px">
+    <h3 style="font-size:18px">Version <span class="appver"></span></h3>
+    <ul>
+      <li>v0.10.0: live satellite map on the Site page when the app runs from its own web address: search a place, tap or drag the pin, My location, and <b>Use this point</b> fills in the coordinates, altitude and country. Optional Google Maps with your own key (Start page).</li>
+      <li>v0.9.1: AI site finder fix: reads the answer even when it comes wrapped in text or citations, asks the AI again to tidy it into data if needed, and shows the raw answer when it still fails.</li>
+      <li>v0.9.0: AI activation on the Start page: enter a Google Gemini API key (kept on this device), Activate and test it, and choose Claude or Gemini for the site finder.</li>
+      <li>v0.8.0: AI site finder on the Site page: type a place name (any language) or add a Google Maps screenshot; the built-in Claude AI searches the web and fills coordinates, altitude, terrain per direction and the local code wind speed, with sources (flagged VERIFY).</li>
+      <li>v0.7.0: Use location now centres the map on the site and confirms it; clear steps for Google Maps short links; coordinates found anywhere in pasted text; suggested wind speed (flagged VERIFY) for Syria, Lebanon, Jordan, Iraq, Turkey, Egypt, Gulf states; terrain per direction in its own card with building orientation and a Suggest button (open sea upwind check).</li>
+      <li>v0.6.0: version number shown in the app; terrain category set per wind direction on the Site page and used in every wind case and export.</li>
+      <li>v0.5.0: Site page with map, Google Maps link reader, National Annex wind zones and altitude.</li>
+      <li>v0.4.0: export to STAAD.Pro, ETABS and Robot; centrelines set inside the cladding skin.</li>
+      <li>v0.3.0: four wind directions, face arrows on the 3D model, all wind cases table.</li>
+      <li>v0.2.0: Start, Pressures and Member loads pages; frames, wind columns, purlins and girts.</li>
+      <li>v0.1.0: first prototype with 3D zones, 2D wind tunnel and sketch reader.</li>
+    </ul>
+    <p class="note">Planned for the native app, not in this web version: automatic terrain from land-cover data, altitude from an elevation model and a suggested v<sub>b,0</sub> from ERA5 wind history. The web version cannot reach those data services.</p>
+  </div>
+  <div class="limits card" style="max-width:1264px;margin:0 auto 24px">
+    <h3 style="font-size:18px">What this version covers</h3>
+    <ul>
+      <li>Symmetric gable (duopitch) roofs, pitch under 5° treated as a flat roof (Table 7.2), wind from four directions: 0° on the left long wall, 90° on the front gable, 180° on the right long wall and 270° on the back gable. Member loads list all 16 combinations of direction, roof case and c<sub>pi</sub>.</li>
+      <li>c<sub>pe,10</sub> values for frames and large areas. Cladding and fixings need c<sub>pe,1</sub>, which is not included yet.</li>
+      <li>Reference height h is the ridge height for every face, which is slightly conservative for walls.</li>
+      <li>Internal pressure c<sub>pi</sub> +0.2 or −0.3. Dominant openings are not modelled yet.</li>
+      <li>Purlins, girts and wind columns are treated as simply supported single spans.</li>
+      <li>Export writes the selected member with centrelines set inside the cladding skin. STAAD.Pro and ETABS read the .std file; the Robot .str file is a first version.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page" id="pg-site">
+  <div class="lgrid sgrid">
+    <div>
+    <div class="card" style="padding:10px">
+      <div id="lmWrap" hidden>
+        <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
+        <div id="lmRes"></div>
+        <div id="lmap"></div>
+        <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" id="lmUse" disabled>Use this point</button><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
+        <p class="note" id="lmMsg" role="status">Search for the place or tap the map. Drag the blue pin to adjust, then press <b>Use this point</b> to fill in the coordinates, altitude and country.</p>
+        <p class="note" style="margin:0">Map: <span id="lmWho"></span>. Altitude comes from the map service's terrain model (about ±5 to 10 m): check it against a survey for final design.</p>
+      </div>
+      <div id="svgWrap">
+      <div style="position:relative">
+        <svg id="map" role="img" aria-label="World map for picking the site"><g></g></svg>
+        <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px">
+          <button type="button" class="btn ghost mapb" id="zin" aria-label="Zoom in">+</button>
+          <button type="button" class="btn ghost mapb" id="zout" aria-label="Zoom out">−</button>
+          <button type="button" class="btn ghost mapb" id="zsite">Site</button>
+        </div>
+      </div>
+      <p class="note" id="mapMsg">Loading the map…</p>
+      <p class="note">This is the offline map used inside Claude, where the sandbox blocks map services. Open the app from its own web address for the satellite map with search. Here, tap the map for an approximate site, or paste coordinates from Google Maps for the exact point.</p>
+      </div>
+    </div>
+      <div class="card" id="terrCard" style="margin-top:12px">
+        <h2>Terrain per wind direction</h2>
+        <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>Suggest</b>: the app checks for open sea upwind on its coastline map. Over land it suggests II; change to III or IV where Google Maps shows suburbs, forest or town in that direction.</p>
+        <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
+        <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn" id="tSug">Suggest terrain</button></div>
+        <p class="note" style="margin:0 0 6px">After setting these, press <b>Apply to the building</b> (right) so pressures and member loads use them.</p>
+        <div id="tSugOut" class="note" role="status"></div>
+        <div class="grid"><label>θ = 0°, left long wall<select id="cd0"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 90°, front gable<select id="cd90"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 180°, right long wall<select id="cd180"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 270°, back gable<select id="cd270"><option value="">Default (right panel)</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label></div>
+        
+      </div>
+    </div>
+    <aside>
+      <div class="card aicard" id="aiCard">
+        <h2>Find the site with AI <span class="flag" style="background:#0e7c9a;color:#fff" id="aiWho">AI</span></h2>
+        <p class="note" style="margin:0 0 8px">Type the place in any language (town, district, road, landmark, or "industrial city of Hassia, Homs"), and/or add a screenshot of Google Maps. The AI searches the web for the coordinates, altitude, the land around the site and the wind speed in the local code.</p>
+        <textarea id="aiQ" rows="2" placeholder="e.g. Sheikh Najjar industrial city, Aleppo, Syria"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn" id="aiGo">Find with AI</button>
+          <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer;margin:0">Add screenshot<input id="aiImg" type="file" accept="image/*" hidden></label>
+          <span class="note" id="aiImgName"></span>
+        </div>
+        <p class="note" id="aiMsg" role="status"></p>
+        <div id="aiOut"></div>
+      </div>
+      <form class="card" id="sform" autocomplete="off" style="margin-top:12px">
+        <h2>Site location</h2>
+        <label>Google Maps link or coordinates<input id="locIn" placeholder="35.5953, 36.1769  or a full Google Maps link"></label>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="locUse">Use location</button><a class="btn ghost" id="gmap" href="https://www.google.com/maps" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Open in Google Maps</a></div>
+        <p class="note" id="locMsg" role="status"></p>
+        <details class="note" style="margin:4px 0"><summary>How to get the coordinates on iPad</summary>Short share links (maps.app.goo.gl) only carry a code, not the position, and this page is not allowed to open them. In Google Maps: press and hold on the site until a red pin drops. The coordinates (e.g. 35.5953, 36.1769) appear in the search box or at the top of the pin card. Tap them to copy, then paste here. A long link from the browser address bar (with @lat,lng in it) also works.</details>
+        <div class="grid" style="margin-top:8px">
+          <label>Latitude<input id="lat" type="number" step="0.000001"></label>
+          <label>Longitude<input id="lng" type="number" step="0.000001"></label>
+        </div>
+        <p style="margin:10px 0 0">Country: <b id="country">not set</b></p>
+        <h2 style="margin-top:16px">Wind speed</h2>
+        <label>National Annex<select id="na"></select></label>
+        <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
+        <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (m/s)</span><input id="vmap" type="number" step="0.1"></label>
+        <div id="otherRow" style="margin-top:8px">
+          <div class="sug" id="sugBox" hidden></div>
+          <div class="grid">
+            <label><span>Wind speed from your code (m/s)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
+            <label><span>Type of speed</span><select id="gtype"><option value="mean">10-minute mean (EN style v<sub>b,0</sub>)</option><option value="gust">3-second gust (ASCE 7, SBC 301 style)</option></select></label>
+          </div>
+        </div>
+        <label style="margin-top:8px">Site altitude above sea level (m)<input id="alt" type="number" step="1" min="0" value="0"></label>
+        <p class="note">Read the altitude from Google Maps (terrain layer) or a survey. It changes v<sub>b,0</sub> in the UK, Irish and Italian annexes.</p>
+        <label style="margin-top:8px">Terrain category (default for all directions)<select id="scat">
+          <option value="0">0: sea or coastal area exposed to the open sea</option>
+          <option value="I">I: lakes or flat land with no obstacles</option>
+          <option value="II" selected>II: low vegetation, isolated obstacles 20 heights apart</option>
+          <option value="III">III: suburbs, villages, forest</option>
+          <option value="IV">IV: towns with 15% of area covered by buildings over 15 m</option>
+        </select></label>
+        <div class="kpis" style="margin:14px 0 6px"><div><span>Basic wind velocity v<sub>b,0</sub></span><b class="big" id="vOut">–</b></div></div>
+        <p class="note" id="vHow"></p>
+        <button type="button" class="btn" id="apply" style="margin-top:8px">Apply to the building</button>
+        <p class="note" id="applyMsg" role="status"></p>
+        <p class="note">Zone values are from the National Annexes as published. Check them against the current annex and its zone map before design.</p>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<section class="page" id="pg-press">
+  <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
+  <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° left wall</button><button data-dir="90" aria-pressed="false">90° front gable</button><button data-dir="180" aria-pressed="false">180° right wall</button><button data-dir="270" aria-pressed="false">270° back gable</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof suction case</button><button data-rc="pos" aria-pressed="false">Roof pressure case</button></div>
+  <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
+</div></div>
+  <div class="press-main">
+  <div class="stagewrap">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-v="v3d" aria-selected="true">3D pressure zones</button>
+      <button role="tab" data-v="vtun" aria-selected="false">Wind tunnel 2D</button>
+      <button role="tab" data-v="vsk" aria-selected="false">Sketch the frame</button>
+    </div>
+    <div class="view on" id="v3d">
+      <canvas id="c3d" aria-label="3D building coloured by wind pressure zone"></canvas>
+      <div class="legend chip"><div style="margin-bottom:6px">Net pressure, kPa</div><div class="bar"></div><div><span id="lgMin">-1.5</span><span>0</span><span id="lgMax">+1.5</span></div></div>
+      <div class="hud">
+        <span class="chip">Drag to orbit, pinch to zoom</span>
+      </div>
+    </div>
+    <div class="view" id="vtun">
+      <canvas id="ctun" aria-label="2D flow simulation around the building section"></canvas>
+      <div class="hud">
+        <div class="seg" role="group" aria-label="Field shown">
+          <button data-f="speed" aria-pressed="true">Speed</button>
+          <button data-f="vort" aria-pressed="false">Vortices</button>
+          <button data-f="press" aria-pressed="false">Pressure</button>
+        </div>
+        <button class="btn ghost" id="tunReset" style="background:rgba(6,34,46,.82);color:#e3f4f9;border-color:#1d4a5c">Restart flow</button>
+        <span class="chip" id="tunInfo">Section across the span</span>
+      </div>
+    </div>
+    <div class="view" id="vsk">
+      <canvas id="csk" aria-label="Sketch pad for the frame outline"></canvas>
+      <div class="skbar">
+        <span class="chip">Draw the frame outline: two columns and the rafters, like an elevation. The span below sets the scale.</span>
+      </div>
+      <div class="hud">
+        <button class="btn" id="skUse">Build from sketch</button>
+        <button class="btn ghost" id="skClear" style="background:rgba(6,34,46,.82);color:#e3f4f9;border-color:#1d4a5c">Clear</button>
+        <span class="chip" id="skMsg">Waiting for a sketch</span>
+      </div>
+    </div>
+  </div>
+
+  
+  <aside>
+    <form class="card" id="form" autocomplete="off">
+      <h2>Building</h2>
+      <div class="grid">
+        <label>Span B (m)<input id="B" type="number" step="0.5" min="6" max="120" value="30"></label>
+        <label>Length L (m)<input id="L" type="number" step="0.5" min="6" max="300" value="60"></label>
+        <label>Eave height (m)<input id="he" type="number" step="0.1" min="2" max="30" value="8"></label>
+        <label>Roof pitch (°)<input id="alpha" type="number" step="0.1" min="1" max="45" value="10"></label>
+      </div>
+      <h2 style="margin-top:16px">Wind</h2>
+      <div class="grid">
+        <label><span>v<sub>b,0</sub> (m/s)</span><input id="vb0" type="number" step="0.5" min="10" max="60" value="26"></label>
+        <label>Terrain category<select id="cat"><option>0</option><option>I</option><option selected>II</option><option>III</option><option>IV</option></select></label>
+        <label><span>c<sub>dir</sub></span><input id="cdir" type="number" step="0.05" min="0.5" max="1" value="1"></label>
+        <label><span>c<sub>season</sub></span><input id="cseason" type="number" step="0.05" min="0.5" max="1" value="1"></label>
+      </div>
+    </form>
+  </aside>
+  <div class="card" style="grid-column:1/-1">
+      <div class="kpis">
+        <div><span>Peak velocity pressure q<sub>p</sub>(z<sub>e</sub>)</span><b class="big" id="kQp">–</b></div>
+        <div><span>Worst suction</span><b class="big" id="kMin">–</b></div>
+        <div><span>Worst pressure</span><b class="big" id="kMax">–</b></div>
+      </div>
+      <h2>Outer face pressures, w = q<sub>p</sub>(c<sub>pe,10</sub> − c<sub>pi</sub>)</h2>
+      <div class="scroll"><table id="zt"><thead><tr><th>Zone</th><th>Surface</th><th>c<sub>pe,10</sub></th><th>w<sub>e</sub> = q<sub>p</sub>c<sub>pe</sub></th><th>c<sub>pi</sub> +0.2</th><th>c<sub>pi</sub> −0.3</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Pressures in kPa (kN/m²). Positive acts towards the surface, negative away from it. On the 3D model red arrows push on a face (pressure) and blue arrows pull away from it (suction), sized by the net value for the c<sub>pi</sub> chosen above.</p>
+      <details style="margin-top:10px"><summary>Calculation steps</summary><dl id="steps"></dl></details>
+  </div>
+  </div>
+</section>
+
+<section class="page" id="pg-loads">
+  <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
+  <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° left wall</button><button data-dir="90" aria-pressed="false">90° front gable</button><button data-dir="180" aria-pressed="false">180° right wall</button><button data-dir="270" aria-pressed="false">270° back gable</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof suction case</button><button data-rc="pos" aria-pressed="false">Roof pressure case</button></div>
+  <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
+</div></div>
+  <div class="lgrid">
+    <aside>
+      <form class="card" id="lform" autocomplete="off">
+        <h2>Structure layout</h2>
+        <p class="note" id="geoSum" style="margin:0 0 10px"></p>
+        <div class="grid">
+          <label>Bay spacing (m)<input id="s" type="number" step="0.5" min="3" max="15" value="7.5"></label>
+          <label>End bay (m)<input id="eb" type="number" step="0.5" min="0" max="15" value="6" placeholder="same as bay"></label>
+          <label>End wall column spacing (m)<input id="cw" type="number" step="0.5" min="2" max="15" value="6"></label>
+          <label>Purlin spacing (m)<input id="pp" type="number" step="0.1" min="0.5" max="3" value="1.5"></label>
+          <label>Girt spacing (m)<input id="gg" type="number" step="0.1" min="0.5" max="3" value="1.6"></label>
+        </div>
+        <p class="note" id="bayNote"></p>
+        <h2 style="margin-top:14px">Member</h2>
+        <div class="seg" role="group" aria-label="Member type" style="flex-wrap:wrap;display:flex;background:var(--bg);border-color:var(--line)">
+          <button type="button" data-mt="frame" aria-pressed="true" style="color:var(--ink)">Frame</button><button type="button" data-mt="wcol" aria-pressed="false" style="color:var(--ink)">Wind column</button><button type="button" data-mt="purlin" aria-pressed="false" style="color:var(--ink)">Purlin</button><button type="button" data-mt="girt" aria-pressed="false" style="color:var(--ink)">Girt</button>
+        </div>
+        <div class="grid" id="msel" style="margin-top:10px"></div>
+      </form>
+      <form class="card" id="xform" autocomplete="off">
+        <h2>Member depths</h2>
+        <p class="note" style="margin:0 0 10px">The cladding is the outer skin. Girts and purlins sit on the outside of the frame, so the frame centrelines move inward by the girt or purlin depth plus half the member depth.</p>
+        <div class="grid">
+          <label>Girt depth (mm)<input id="gd" type="number" step="10" min="0" value="200"></label>
+          <label>Purlin depth (mm)<input id="pd" type="number" step="10" min="0" value="200"></label>
+          <label>Column depth (mm)<input id="cd" type="number" step="10" min="0" value="500"></label>
+          <label>Rafter depth (mm)<input id="rd" type="number" step="10" min="0" value="450"></label>
+          <label>Wind column depth (mm)<input id="wd" type="number" step="10" min="0" value="300"></label>
+          <label>Column base<select id="base"><option value="pinned">Pinned</option><option value="fixed">Fixed</option></select></label>
+        </div>
+        <details style="margin-top:10px"><summary>Sections written to the file</summary>
+          <p class="note">Placeholders from the European table. Replace them in the design program or here.</p>
+          <div class="grid">
+            <label>Column<input id="secC" value="IPE500"></label><label>Rafter<input id="secR" value="IPE450"></label>
+            <label>Purlin<input id="secP" value="IPE160"></label><label>Girt<input id="secG" value="IPE140"></label>
+            <label>Wind column<input id="secW" value="IPE300"></label>
+          </div>
+        </details>
+      </form>
+    </aside>
+    <div class="card">
+      <h2 id="mTitle">Member</h2>
+      <canvas id="cplan" aria-label="Plan or elevation showing zones, members and the selected member with its tributary strip"></canvas>
+      <p class="note" id="planNote"></p>
+      <div class="stats" id="mStats"></div>
+      <svg id="diag" viewBox="0 0 600 260" role="img" aria-label="Load diagram of the selected member"></svg>
+      <h3 style="font-size:18px;margin:16px 0 6px">Selected load case</h3><div class="scroll"><table id="mt"><thead><tr><th>Part</th><th>Zones</th><th>From–to (m)</th><th>kN/m</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Line load = net pressure integrated over the tributary strip, so a strip that crosses zone boundaries gets a weighted value. Sign: + towards the surface (inward), − away from it (outward, uplift on roofs). Reactions and moment assume a simply supported single span.</p>
+      <h3 style="font-size:18px;margin:16px 0 6px">Centreline geometry for export</h3>
+      <div class="scroll"><table id="geoT"><thead><tr><th>Member</th><th>Start x, y, z (m)</th><th>End x, y, z (m)</th><th>Length (m)</th></tr></thead><tbody></tbody></table></div>
+      <div class="exp" style="margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px">
+        <h3 style="font-size:18px;margin:0 0 8px">Export to design software</h3>
+        <p class="note" style="margin:0 0 10px">One file with this member's centreline geometry, supports, placeholder sections and all 12 wind cases as separate load cases.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn" data-exp="staad">STAAD.Pro file (.std)</button>
+          <button type="button" class="btn" data-exp="etabs">ETABS file (.std to import)</button>
+          <button type="button" class="btn" data-exp="robot">Robot file (.str)</button>
+          <button type="button" class="btn ghost" data-show="staad">Show STAAD text</button>
+          <button type="button" class="btn ghost" data-show="robot">Show Robot text</button>
+        </div>
+        <p class="note" id="dlNote" hidden>Saving files is not available in this view. Use Show and Copy, then paste into a text file.</p>
+        <p class="note">STAAD.Pro: File, Open. ETABS: File, Import, STRUDL/STAAD .std File. Robot: File, Open, choose the .str text format. The Robot file is a first version, please check it on import.</p>
+        <p class="note" id="expMsg" role="status"></p>
+        <details id="expBox"><summary>File text <span id="expName"></span></summary>
+          <button type="button" class="btn ghost" id="expCopy" style="margin:8px 0">Copy</button>
+          <pre id="expText" style="max-height:340px;overflow:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:13px"></pre>
+        </details>
+      </div>
+      <h3 style="font-size:18px;margin:16px 0 6px">All wind cases for this member</h3>
+      <div class="scroll"><table id="allc"><thead></thead><tbody></tbody></table></div>
+      <p class="note">Each row is one wind direction, roof case and c<sub>pi</sub>. The governing values are marked. Tap a row to show that case above.</p>
+    </div>
+  </div>
+</section>
+<script src="engine.js"></script>
+<script src="lbm.js"></script>
+<script src="app.js"></script>
+<script src="loads.js"></script>
+<script src="export.js"></script>
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="site.js"></script>
+<script src="ai.js"></script>
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="livemap.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
