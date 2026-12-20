@@ -163,36 +163,38 @@ function calcV() {
   site.vCode = v;
   const E = T.era && T.era.ok && T.era.lat === site.lat && T.era.lng === site.lng ? T.era : null;
   if (T.eraCompare) T.eraCompare(v, E);
-  if ($('vsrc').value === 'era' && E) { v = E.vb; how = `ERA5 weather record (${E.y0} to ${E.y1}, ${E.n} years): 50-year value v<sub>b,0</sub> = ${E.vb.toFixed(2)} m/s. Code value for comparison: ${site.vCode ? site.vCode.toFixed(2) + ' m/s' : 'not set'}.`; }
-  else if ($('vsrc').value === 'era') how = '<b>No ERA5 value for this site yet: press Compute below.</b> Using the code value: ' + how;
-  $('vHow').innerHTML = how; $('vOut').textContent = v ? v.toFixed(2) + ' m/s' : '–'; site.vb0 = v;
-  const era = $('vsrc').value === 'era';
-  $('srcCode').hidden = era; $('srcEra').hidden = !era;
-  document.querySelectorAll('.srcseg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === $('vsrc').value)));
-  const zc = NA[$('na').value];
-  $('vSrcTxt').textContent = era ? (E ? `From the weather record (ERA5, ${E.y0} to ${E.y1})` : 'Weather record not computed yet: showing the code value')
-    : zc ? `From ${zc.ref}${zc.zones ? ', ' + zc.zones[+$('zone').value || 0][0] : ''}`
-    : (SUG[site.country] && parseFloat($('gust').value) === SUG[site.country].v ? 'Suggested estimate for ' + site.country + ': verify' : v ? 'From your code value' : 'Type the wind speed from your code');
+  const cx = parseFloat($('cust').value), cg = $('ctype').value === 'gust', vc = cx > 0 ? (cg ? cx / 1.43 : cx) : null;
+  const f2 = x => x ? x.toFixed(2) + ' m/s' : '–', zc = NA[$('na').value];
+  $('vEra').textContent = f2(E && E.vb); $('vEraSub').textContent = E ? `50-year, ${E.y0} to ${E.y1}` : 'press Compute';
+  $('vCode').textContent = f2(v); $('vCodeSub').textContent = zc ? zc.ref + (zc.zones ? ', ' + zc.zones[+$('zone').value || 0][0] : '') : (SUG[site.country] && parseFloat($('gust').value) === SUG[site.country].v ? 'estimate for ' + site.country + ': verify' : site.country ? site.country + ' code' : '');
+  $('vCust').textContent = f2(vc); $('vCustSub').textContent = vc && cg ? `${cx} m/s gust ÷ 1.43` : '';
+  const src = $('vsrc').value, codeHow = how;
+  if (src === 'era') { v = E ? E.vb : null; how = E ? `ERA5 weather record (${E.y0} to ${E.y1}, ${E.n} years): 50-year value v<sub>b,0</sub> = ${E.vb.toFixed(2)} m/s.` : 'Press Compute from the weather record.'; }
+  else if (src === 'custom') { v = vc; how = vc ? (cg ? `Custom 3-second gust ${cx} m/s ÷ 1.43 = ${vc.toFixed(2)} m/s.` : `Custom value v<sub>b,0</sub> = ${cx} m/s.`) : 'Type your value.'; }
+  $('vHow').innerHTML = how; $('vOut').textContent = f2(v); site.vb0 = v;
+  document.querySelectorAll('#wform .vopt').forEach(o => { const on = o.dataset.src === src; o.classList.toggle('sel', on); o.querySelector('input[name=vpick]').checked = on; });
+  $('vSrcTxt').textContent = src === 'era' ? (E ? 'From the weather record' : 'Weather record not computed yet') : src === 'custom' ? 'Custom value' : 'From the code' + (zc ? ': ' + zc.ref : site.country ? ' of ' + site.country : '');
   return v;
 }
-['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
+['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cust', 'ctype', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
 $('na').addEventListener('change', naUI);
-document.querySelectorAll('.srcseg button').forEach(b => b.onclick = () => { $('vsrc').value = b.dataset.src; calcV(); save(); });
+document.querySelectorAll('#wform input[name=vpick]').forEach(r => r.addEventListener('change', () => { $('vsrc').value = r.value; calcV(); save(); }));
+$('ctype').addEventListener('change', () => { calcV(); save(); });
 $('gtype').addEventListener('change', () => { calcV(); save(); });
 $('apply').onclick = () => {
   const v = calcV(); if (!v) { $('applyMsg').textContent = 'No wind speed yet.'; return; }
   $('vb0').value = v.toFixed(2); $('cat').value = $('scat').value;
   for (const d of [0, 90, 180, 270]) T.state.catDir[d] = $('cd' + d).value;
-  site.applied = { v, cat: $('scat').value, zone: $('vsrc').value === 'era' && T.era && T.era.ok ? 'ERA5 50-year value (weather record)' : $('na').value + (NA[$('na').value]?.zones ? ', ' + NA[$('na').value].zones[+$('zone').value][0] : '') };
+  site.applied = { v, cat: $('scat').value, zone: $('vsrc').value === 'custom' ? 'Custom value' : $('vsrc').value === 'era' && T.era && T.era.ok ? 'ERA5 50-year value (weather record)' : $('na').value + (NA[$('na').value]?.zones ? ', ' + NA[$('na').value].zones[+$('zone').value][0] : '') };
   $('vb0').dispatchEvent(new Event('input', { bubbles: true }));
   $('applyMsg').textContent = `Applied: v_b,0 = ${v.toFixed(2)} m/s, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
   save();
 };
-function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
+function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
 function restore() {
   let s; try { s = JSON.parse(localStorage.getItem('wt-site') || 'null'); } catch (e) {}
   if (!s) { naUI(); return; }
-  for (const k of ['alt', 'vmap', 'gust', 'gtype', 'vsrc', 'orient', 'scat']) if (s[k] != null) $(k).value = s[k];
+  for (const k of ['alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cust', 'ctype', 'orient', 'scat']) if (s[k] != null) $(k).value = s[k];
   if (s.cd) [0, 90, 180, 270].forEach((d, i) => { $('cd' + d).value = s.cd[i] || ''; T.state.catDir[d] = s.cd[i] || ''; });
   if (s.na) $('na').value = s.na; naUI(); if (s.zone) $('zone').value = s.zone; calcV();
   if (s.gust) $('gust').dataset.touched = 1;

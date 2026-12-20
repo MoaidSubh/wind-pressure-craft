@@ -72,11 +72,11 @@ T.eraCompare = (vCode, E) => {
   if (!$('eraOut').innerHTML) render();
   const d = vCode ? (vCode - E.vb) / E.vb * 100 : null;
   let verdict = '';
-  if (d == null) verdict = 'Enter the code value above to compare.';
-  else if (d >= 0) verdict = `<b style="color:#0d7a3a">The code value is ${d.toFixed(0)}% above the weather record: it covers the record.</b>`;
+  if (d == null) verdict = '';
+  else if (d >= 0) verdict = `<b style="color:#0d7a3a">The code value is ${d.toFixed(0)}% above the weather record, so it covers the record.</b>`;
   else if (d > -10) verdict = `<b style="color:#a76a00">The code value is ${(-d).toFixed(0)}% below the weather record. Check the code zone for this site.</b>`;
   else verdict = `<b style="color:#c4124f">The code value is ${(-d).toFixed(0)}% below the weather record. Check the code zone and consider the higher value.</b>`;
-  box.innerHTML = `<div class="cmp2"><div><span>Code value v<sub>b,0</sub></span><b>${vCode ? vCode.toFixed(2) + ' m/s' : '–'}</b></div><div><span>Weather record v<sub>b,0</sub> (ERA5, 50-year)</span><b>${E.vb.toFixed(2)} m/s</b><span>90% range ${(E.vbW >= E.vbG ? E.W.lo * H2M : E.G.lo / G2M).toFixed(1)} to ${(E.vbW >= E.vbG ? E.W.hi * H2M : E.G.hi / G2M).toFixed(1)} m/s</span></div></div><p class="note" style="margin:0">${verdict}</p>`;
+  box.innerHTML = vCode ? `<p class="note" style="margin:8px 2px 0">Check: ${verdict}</p>` : '';
 };
 
 $('eraGo').onclick = compute;
