@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '0.15.2';
+const APP_VERSION = '0.15.3';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
@@ -118,8 +118,20 @@ function draw3D() {
   // pressure arrows push into the face, suction arrows pull away from it.
   // Every zone gets an arrow; arrows on faces turned away are drawn first so the building hides them naturally.
   const facing = p => { const c = p.poly[0]; return (cam[0] - c[0]) * p.n[0] + (cam[1] - c[1]) * p.n[1] + (cam[2] - c[2]) * p.n[2] > 0; };
+  // roof zones share the same mid-length line, so each roof zone gets its own spot along its long side
+  const SPOT = { F: 0.5, G: 0.5, H: 0.28, I: 0.5, J: 0.72 };
+  const anchor = p => {
+    const c = [0, 1, 2].map(j => p.poly.reduce((s, q) => s + q[j], 0) / p.poly.length);
+    if (Math.abs(p.n[2]) < 0.3) return c;
+    const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let f = SPOT[p.zone] ?? 0.5; if (p.n[0] < -0.05 || p.n[1] < -0.05) f = 1 - f;
+    const q = [c[0], c[1]];
+    if (y1 - y0 >= x1 - x0) q[1] = y0 + (y1 - y0) * (0.12 + 0.76 * f); else q[0] = x0 + (x1 - x0) * (0.12 + 0.76 * f);
+    return [q[0], q[1], c[2] - (p.n[0] * (q[0] - c[0]) + p.n[1] * (q[1] - c[1])) / p.n[2]];
+  };
   const arrow = (p, alpha) => {
-    const wv = R.net(p.zone, P.cpi), c3d = [0, 1, 2].map(j => p.poly.reduce((s, q) => s + q[j], 0) / p.poly.length);
+    const wv = R.net(p.zone, P.cpi), c3d = anchor(p);
     const len = (0.35 + 0.65 * Math.min(1, Math.abs(wv) / scaleKPa)) * size * 0.16;
     const c2 = proj(c3d), o2 = proj([c3d[0] + p.n[0] * len, c3d[1] + p.n[1] * len, c3d[2] + p.n[2] * len]);
     // keep a readable length on screen even when the face is seen straight on or the view is zoomed out
@@ -167,11 +179,11 @@ function draw3D() {
   g3.textBaseline = 'alphabetic';
   // wind arrow
   const wv0 = wd, st0 = [cx - wv0[0] * (size * 0.4 + P.B / 2), cy - wv0[1] * (size * 0.4 + P.L / 2), R.hr * 1.5];
-  const ar = [st0, [st0[0] + wv0[0] * size * 0.3, st0[1] + wv0[1] * size * 0.3, R.hr * 1.5]];
-  const [a, b] = ar.map(proj); g3.strokeStyle = '#4fe0f5'; g3.fillStyle = '#4fe0f5'; g3.lineWidth = 4;
+  const ar = [st0, [st0[0] + wv0[0] * size * 0.15, st0[1] + wv0[1] * size * 0.15, R.hr * 1.5]];
+  const [a, b] = ar.map(proj); g3.strokeStyle = '#4fe0f5'; g3.fillStyle = '#4fe0f5'; g3.lineWidth = 20; g3.lineCap = 'butt';
   g3.beginPath(); g3.moveTo(a[0], a[1]); g3.lineTo(b[0], b[1]); g3.stroke();
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); g3.beginPath(); g3.moveTo(b[0] + 12 * Math.cos(ang), b[1] + 12 * Math.sin(ang)); g3.lineTo(b[0] + 12 * Math.cos(ang + 2.4), b[1] + 12 * Math.sin(ang + 2.4)); g3.lineTo(b[0] + 12 * Math.cos(ang - 2.4), b[1] + 12 * Math.sin(ang - 2.4)); g3.fill();
-  g3.textAlign = 'left'; g3.fillStyle = '#e3f4f9'; g3.font = '600 14px Inter, sans-serif'; g3.fillText(`Wind ${(R.vb).toFixed(1)} m/s`, a[0] - 10, a[1] - 12);
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); g3.beginPath(); g3.moveTo(b[0] + 30 * Math.cos(ang), b[1] + 30 * Math.sin(ang)); g3.lineTo(b[0] + 30 * Math.cos(ang + 2.2), b[1] + 30 * Math.sin(ang + 2.2)); g3.lineTo(b[0] + 30 * Math.cos(ang - 2.2), b[1] + 30 * Math.sin(ang - 2.2)); g3.fill();
+  g3.textAlign = 'left'; g3.fillStyle = '#e3f4f9'; g3.font = '600 14px Inter, sans-serif'; g3.fillText(`Wind ${(R.vb).toFixed(1)} m/s`, a[0] - 10, a[1] - 28);
 }
 // orbit + pinch
 {
