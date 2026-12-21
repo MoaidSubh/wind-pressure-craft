@@ -273,5 +273,5 @@ orientUI();
 loadMap().then(restore);
 addEventListener('resize', () => T.state.page === 'site' && features.length && draw());
 T.hooks.push(() => { if (T.state.page === 'site' && features.length && svg.clientWidth !== drawnW) draw(); });
-window.SITE = { setDirCats, features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
+window.SITE = { setCodeValue: (v, t) => { $('gust').value = r1(v); $('gtype').value = t; $('gust').dataset.touched = 1; $('vsrc').value = 'code'; calcV(); save(); }, showV, setDirCats, features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
 }

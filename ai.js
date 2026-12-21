@@ -71,6 +71,7 @@ refresh();
 // For other modules: Gemini with an image and no web search (terrain from the satellite image).
 window.AIX = {
   hasGemini: () => !!gem.key,
+  ask: (text) => gemAsk(text), // Gemini with Google Search, JSON answer with sources
   async vision(text, blob) {
     const parts = [{ text }, { inline_data: { mime_type: blob.type || 'image/jpeg', data: await b64(blob) } }];
     const j = await gemFetch(`models/${gem.model || 'gemini-2.5-flash'}:generateContent`, { contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });

@@ -180,6 +180,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.6: Find the value with AI: type the code name and the AI (Gemini with web search) looks up the basic wind speed for the site in that code, fills it in with its type and sources, or says that no relevant value was found.</li>
       <li>v0.13.5: updates now reach the iPad straight away: the app checks for a newer version when it opens and shows a Reload button.</li>
       <li>v0.13.4: two more choices in the code list: ASCE 7 wind map (type V in mph, m/s or km/h, choose the risk category; the app converts the 3-second gust to the EN 50-year 10-minute mean and shows the working) and Other code, where you type the exact code name and its value. The code name is shown with the result.</li>
       <li>v0.13.3: Units button at the top of Wind speed (m/s or km/h). The code box no longer shows VERIFY and Use it: for countries without a built-in code value the box starts with an estimate and one short note says to replace it with the code value.</li>
@@ -314,7 +315,9 @@ body.isbusy{cursor:wait}
             <p class="note" style="margin:6px 0 0"><a id="asLink" href="https://ascehazardtool.org/" target="_blank" rel="noopener">Open the ASCE Hazard Tool</a> to read V for the site. The app turns the 3-second gust into the 10-minute mean and brings it to the 50-year return period of EN 1991-1-4.</p>
           </div>
           <div id="otherRow" style="margin-top:8px">
-            <label style="margin-bottom:8px">Code name<input id="cname" placeholder="e.g. Syrian Arab Code 2013, loads appendix, Table 6"></label>
+            <label>Code name<input id="cname" placeholder="e.g. Syrian Arab Code 2013, loads appendix, Table 6"></label>
+            <button type="button" class="btn" id="cAi" style="margin:8px 0">Find the value with AI</button>
+            <div id="cAiOut" class="note" role="status" style="margin:0 0 8px"></div>
             <div class="note" id="sugBox" style="margin:0 0 8px" hidden></div>
             <div class="grid">
               <label><span>Value in the code (<span class="uName">m/s</span>)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
@@ -501,21 +504,22 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.13.5"></script>
-<script src="lbm.js?v=0.13.5"></script>
-<script src="app.js?v=0.13.5"></script>
-<script src="loads.js?v=0.13.5"></script>
-<script src="export.js?v=0.13.5"></script>
+<script src="engine.js?v=0.13.6"></script>
+<script src="lbm.js?v=0.13.6"></script>
+<script src="app.js?v=0.13.6"></script>
+<script src="loads.js?v=0.13.6"></script>
+<script src="export.js?v=0.13.6"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.13.5"></script>
-<script src="ai.js?v=0.13.5"></script>
+<script src="site.js?v=0.13.6"></script>
+<script src="ai.js?v=0.13.6"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.13.5"></script>
-<script src="era5.js?v=0.13.5"></script>
-<script src="terrai.js?v=0.13.5"></script>
-<script src="ui.js?v=0.13.5"></script>
+<script src="livemap.js?v=0.13.6"></script>
+<script src="era5.js?v=0.13.6"></script>
+<script src="terrai.js?v=0.13.6"></script>
+<script src="codeai.js?v=0.13.6"></script>
+<script src="ui.js?v=0.13.6"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
