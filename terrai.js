@@ -1,4 +1,4 @@
-// Terrain category per wind direction from a satellite image around the site, read by Gemini (user's key).
+// Terrain category per wind direction from a satellite image around the site, read by the AI connection chosen in the shell (menu Activate).
 // The image is Esri World Imagery at zoom 14, about 5 km around the site, north up, with the four wind
 // directions drawn as upwind sectors and rings at 1, 3 and 5 km. The engineer checks the image and the answer.
 {
@@ -53,13 +53,12 @@ let res = null;
 async function run() {
   const out = $('tAiOut'), site = S.site;
   if (site.lat == null) { out.innerHTML = '<b style="color:#c4124f">Place the site first.</b>'; return; }
-  if (window.claude) { out.innerHTML = '<b style="color:#c4124f">This works only when the app runs from its own web address, not inside Claude.</b>'; return; }
-  if (!window.AIX || !AIX.hasGemini()) { out.innerHTML = '<b style="color:#c4124f">Add your Gemini API key on the Start page (AI activation) first.</b> It is free from Google AI Studio.'; return; }
+if (!window.AIX || !AIX.has()) { AIShell.message('No AI connection', 'This step needs an AI connection. Open the menu Activate at the top and set up one connection (Gemini free tier works). The rest of the app works without AI.', 'warn'); return; }
   $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
   $('tAi').disabled = true; out.textContent = 'Loading the satellite image around the site…';
   try {
     const im = await T.busy(satImage(site.lat, site.lng));
-    out.innerHTML = `<img src="${im.url}" alt="Satellite image with wind sectors" style="width:100%;border-radius:10px;margin-top:6px"><p>Gemini is reading the image… (about 10 to 30 seconds)</p>`;
+    out.innerHTML = `<img src="${im.url}" alt="Satellite image with wind sectors" style="width:100%;border-radius:10px;margin-top:6px"><p>The AI is reading the image… (about 10 to 30 seconds)</p>`;
     const v = await AIX.vision(promptText(), im.blob);
     res = {};
     const rows = DIRS.map(d => {
@@ -71,7 +70,7 @@ async function run() {
       <table class="eratab tai" style="font-size:14px">${rows.join('')}</table>
       ${v.note ? `<p class="note">${esc(v.note)}</p>` : ''}
       <button type="button" class="btn" id="tAiUse" style="margin-top:6px">Use these four</button> <b id="tAiSet" style="color:#0d7a3a" hidden>Pressures and Member loads now use these, each with its own wind direction.</b>
-      <p class="note">Read by Gemini from the satellite image (Esri World Imagery). Check the image yourself: AI can mistake orchards, greenhouses or shadows. You can change any direction below.</p>`;
+      <p class="note">Read by ${esc(v.ai)} from the satellite image (Esri World Imagery). Check the image yourself: AI can mistake orchards, greenhouses or shadows. You can change any direction below.</p>`;
     $('tAiUse').onclick = () => { const o = {}; DIRS.forEach(d => { if (res[d]) o[d] = res[d]; }); S.setDirCats(o); $('tAiUse').textContent = 'Set ✓'; $('tAiSet').hidden = false; };
   } catch (e) {
     out.innerHTML = `<b style="color:#c4124f">${esc(/tile failed|tainted|insecure/i.test(e.message) ? 'The satellite image could not load. Check the internet connection.' : e.message)}</b>`;

@@ -1,0 +1,100 @@
+/* AI shell for PEB - Wind tunnel: header, menus, dialogs, AI circle. Touch-first (iPad Safari). */
+:root {
+  --shell-navy: #1F3864;
+  --shell-purple: #5B3E96;
+  --shell-dark: #2B2140;
+  --shell-orange: #E2722B;
+  --shell-green: #1E8C3A;
+  --shell-red: #B5232A;
+  --shell-amber: #B07A10;
+  --shell-ink: #1B2333;
+  --shell-muted: #6B7280;
+  --shell-paper: #FBF9F5;
+  --shell-pale: #EEF2FA;
+  --shell-font: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+.shell-header {
+  position: sticky; top: 0; z-index: 900;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+  background: #fff; border-bottom: 1px solid #E3E7EE; font-family: var(--shell-font);
+}
+.shell-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.shell-title b { color: var(--shell-navy); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-title small { color: var(--shell-muted); font-size: 12px; }
+.shell-buttons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+.shell-btn {
+  min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: var(--shell-purple); color: #fff; font: 600 15px var(--shell-font); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.shell-btn:active { filter: brightness(0.85); }
+.shell-btn.orange { background: var(--shell-orange); }
+.shell-btn.green { background: var(--shell-green); }
+.shell-btn.dark { background: var(--shell-dark); }
+.shell-btn.muted { background: #8A93A3; }
+.shell-btn.light { background: var(--shell-pale); color: var(--shell-navy); }
+
+/* AI circle */
+.shell-badge {
+  width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  background: var(--shell-purple); color: #fff; border: 2px solid var(--shell-dark);
+  font: 700 11px/1.1 var(--shell-font); cursor: pointer; padding: 4px; box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+.shell-badge.none { box-shadow: inset 0 0 0 3px #FFB4A8; }
+
+/* registration label */
+.shell-reg { font: 600 13px var(--shell-font); color: var(--shell-amber); cursor: pointer; padding: 6px 4px; }
+.shell-reg.ok { color: var(--shell-green); }
+
+/* drop-down menu (Activate) */
+.shell-menu {
+  position: fixed; z-index: 950; min-width: 280px; max-width: calc(100vw - 24px);
+  background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px 0;
+  font-family: var(--shell-font);
+}
+.shell-menu button {
+  display: block; width: 100%; min-height: 48px; text-align: left; border: 0; background: none;
+  padding: 0 18px; font: 15px var(--shell-font); color: var(--shell-ink); cursor: pointer;
+}
+.shell-menu button:active { background: var(--shell-pale); }
+.shell-menu .sep { height: 1px; background: #E3E7EE; margin: 6px 0; }
+.shell-menu .label { padding: 8px 18px 2px; font: 600 12px var(--shell-font); color: var(--shell-muted); }
+
+/* dialogs */
+.shell-overlay {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 35, .45);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.shell-dialog {
+  background: var(--shell-paper); border-radius: 16px; width: min(640px, 100%); max-height: 90vh; overflow: auto;
+  box-shadow: 0 20px 50px rgba(0,0,0,.35); font-family: var(--shell-font); color: var(--shell-ink);
+  -webkit-overflow-scrolling: touch;
+}
+.shell-dialog h2 { margin: 0; padding: 16px 20px 6px; color: var(--shell-navy); font-size: 20px; }
+.shell-dialog .body { padding: 6px 20px 8px; font-size: 15px; line-height: 1.45; }
+.shell-dialog .body p { margin: 6px 0; }
+.shell-dialog .free { color: var(--shell-amber); font-weight: 600; }
+.shell-dialog .status { background: var(--shell-pale); color: var(--shell-navy); font-weight: 600; padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
+.shell-dialog label { display: block; font-weight: 600; color: var(--shell-navy); margin: 10px 0 4px; }
+.shell-dialog input, .shell-dialog select {
+  width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; /* 16px stops iOS zoom */
+  padding: 8px 10px; border: 1px solid #C9D1DE; border-radius: 10px; background: #fff;
+}
+.shell-dialog .row { display: flex; gap: 8px; align-items: center; }
+.shell-dialog .row input { flex: 1; }
+.shell-dialog .check { display: flex; gap: 8px; align-items: center; font-weight: 400; color: var(--shell-ink); }
+.shell-dialog .check input { width: 22px; min-height: 22px; }
+.shell-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
+.shell-dialog .actions .spacer { flex: 1; }
+.shell-dialog a { color: #1F5FBF; }
+.shell-dialog pre { white-space: pre-wrap; font: 14px/1.45 var(--shell-font); margin: 0; }
+
+/* message box (replaces alert, which iPad Safari blocks in some contexts) */
+.shell-msg h2.ok { color: var(--shell-green); }
+.shell-msg h2.err { color: var(--shell-red); }
+.shell-msg h2.warn { color: var(--shell-amber); }

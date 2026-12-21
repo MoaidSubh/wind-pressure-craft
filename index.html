@@ -3,10 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PEB wind tunnel</title>
-<meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.4">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wind Action I">
+<meta name="theme-color" content="#1F3864">
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="ai-shell.css?v=1.0.0">
+<title>Wind_Action_Steel_Build_I</title>
+<meta name="claude:search" content="Wind_Action_Steel_Build_I: an iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.0.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -16,8 +25,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(24px,3.2vw,36px)}h2{font-size:20px;margin-bottom:10px}
-header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:14px 18px 8px}
-header p{margin:0;color:var(--mute);font-size:14px}
+header.apphead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:10px 18px 8px}
+header.apphead p{margin:0;color:var(--mute);font-size:14px}
 .stagewrap{background:var(--stage);border-radius:14px;overflow:hidden;position:relative;color:#e3f4f9}
 .tabs{display:flex;gap:6px;padding:8px;flex-wrap:wrap;background:#0b3040}
 .tabs button{background:transparent;color:#cfe9f1;border:1px solid #1d4a5c;border-radius:10px;min-height:44px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
@@ -129,12 +138,16 @@ body.isbusy{cursor:wait}
 .bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
 .settingsbox>summary{font:700 18px Inter,sans-serif;padding:12px 4px;cursor:pointer}
 .orirow .inl{flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.orirow .inl input{width:86px;min-height:40px;flex:none;padding:0 8px}.orirow select{width:auto;min-height:40px}#lmMove.on{background:#7048e8}
+.shell-logo{height:36px;width:auto;flex:none}
+#shell{position:sticky;top:0;z-index:900}
+.shell-dialog .check{flex-direction:row;font-size:15px}
+.shell-dialog label{font-size:15px}
 .bcent div{margin:7px}.bcent.mv div{width:28px!important;height:28px!important;margin:0;background:#7048e8;box-shadow:0 0 0 6px #7048e855}
 </style>
 </head>
 <body>
-<header>
-  <h1>PEB wind tunnel <small class="appver" style="font:600 14px Inter,sans-serif;color:var(--mute);vertical-align:middle"></small></h1>
+<div id="shell"></div>
+<header class="apphead">
   <nav class="pages" aria-label="Pages"><a href="#home" data-pg="home">Start</a><a href="#site" data-pg="site">Site</a><a href="#model" data-pg="press">Pressures</a><a href="#loads" data-pg="loads">Member loads</a></nav>
 </header>
 
@@ -149,19 +162,7 @@ body.isbusy{cursor:wait}
     </div>
     <p style="margin:12px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">2. Place it on the map →</a></p>
   </div>
-  <details class="limits settingsbox" style="max-width:1264px;margin:0 auto 20px"><summary>Settings: AI key, map key, version and limits</summary>
-  <div class="limits card grp g-ai" id="aiSet" style="max-width:1264px;margin:0 auto 14px">
-    <h2 class="gt">AI activation</h2>
-    <div class="activeai" id="activeAI" role="status"></div>
-    <p>The AI site finder (Site page) can use <b>Claude</b>, which is built in and needs no key, or <b>Google Gemini</b> with your own free API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
-    <div class="grid" style="max-width:720px">
-      <label>Gemini API key<input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
-      <label>AI to use<select id="aiProv"><option value="gemini">Google Gemini (your key)</option><option value="claude">Claude (only inside the Claude app)</option></select></label>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gemAct">Activate and test Gemini</button><button type="button" class="btn ghost" id="gemDel">Remove key</button></div>
-    <p class="note" id="gemMsg" role="status" style="font-size:15px"></p>
-    <p class="note">The key is saved only in this browser on this device. It is never sent anywhere except to Google when the app calls Gemini.</p>
-  </div>
+  <details class="limits settingsbox" style="max-width:1264px;margin:0 auto 20px"><summary>Settings: map key, version and limits</summary>
   <div class="limits card grp g-site" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Map on the Site page</h2>
     <p>With no key, the Site page uses a free satellite map (Esri imagery, OpenStreetMap search, Copernicus altitude). To use <b>Google Maps</b> instead, paste a Google Maps API key with <b>Maps JavaScript API</b>, <b>Geocoding API</b> and <b>Elevation API</b> turned on (<a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>). Limit the key to this app's web address.</p>
@@ -172,6 +173,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v1.0.0: the app is now <b>Wind_Action_Steel_Build_I</b>. New top bar on every page with your logo, the AI circle, Activate (five AI connections: Anthropic, OpenAI, Gemini free, Ollama, Claude for Education), Free registration, Info, About and Exit. All AI steps (site finder, terrain from satellite image, code value search) use the connection chosen in Activate; a Gemini key saved before is taken over. Exports record which AI was used. The app can be added to the Home Screen with its own icon.</li>
       <li>v0.15.4: removed the extra J and H arrows near the ridge (empty zone slivers at the ridge line were getting their own arrow).</li>
       <li>v0.15.3: roof arrows spread along the roof instead of sitting on one line; the wind arrow is half as long and much thicker.</li>
       <li>v0.15.2: clearer pressure arrows on the 3D view: bigger outlined heads, every zone keeps its arrow when you zoom or turn the view, and each value sits on a dark tag. Roof case buttons renamed "Roof uplift (max suction)" and "Roof downward (max pressure)", with a green i that explains them.</li>
@@ -255,7 +257,7 @@ body.isbusy{cursor:wait}
     </div>
       <div class="card grp g-terr needsite" id="terrCard" style="margin-top:12px">
         <h2 class="gt">Terrain per wind direction</h2>
-        <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: Gemini (your key, Start page) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
+        <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: the AI you activated (menu Activate at the top) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
         <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
         <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
         <label style="margin-bottom:8px">Default for directions not set below<select id="scat">
@@ -275,7 +277,7 @@ body.isbusy{cursor:wait}
     </div>
     <aside>
       <div class="card grp g-ai" id="aiCard">
-        <h2 class="gt">Find the site with AI <span class="flag" style="background:#0e7c9a;color:#fff" id="aiWho">AI</span></h2>
+        <h2 class="gt">Find the site with AI</h2>
         <p class="note" style="margin:0 0 8px">Type the place in any language (town, district, road, landmark, or "industrial city of Hassia, Homs"), and/or add a screenshot of Google Maps. The AI searches the web for the coordinates, altitude, the land around the site and the wind speed in the local code.</p>
         <textarea id="aiQ" rows="2" placeholder="e.g. Sheikh Najjar industrial city, Aleppo, Syria"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
@@ -514,22 +516,24 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.15.4"></script>
-<script src="lbm.js?v=0.15.4"></script>
-<script src="app.js?v=0.15.4"></script>
-<script src="loads.js?v=0.15.4"></script>
-<script src="export.js?v=0.15.4"></script>
+<script src="ai-shell.js?v=1.0.0"></script>
+<script src="shell-init.js?v=1.0.0"></script>
+<script src="engine.js?v=1.0.0"></script>
+<script src="lbm.js?v=1.0.0"></script>
+<script src="app.js?v=1.0.0"></script>
+<script src="loads.js?v=1.0.0"></script>
+<script src="export.js?v=1.0.0"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.15.4"></script>
-<script src="ai.js?v=0.15.4"></script>
+<script src="site.js?v=1.0.0"></script>
+<script src="ai.js?v=1.0.0"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.15.4"></script>
-<script src="era5.js?v=0.15.4"></script>
-<script src="terrai.js?v=0.15.4"></script>
-<script src="codeai.js?v=0.15.4"></script>
-<script src="ui.js?v=0.15.4"></script>
+<script src="livemap.js?v=1.0.0"></script>
+<script src="era5.js?v=1.0.0"></script>
+<script src="terrai.js?v=1.0.0"></script>
+<script src="codeai.js?v=1.0.0"></script>
+<script src="ui.js?v=1.0.0"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
 <p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>

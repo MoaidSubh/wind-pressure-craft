@@ -1,4 +1,4 @@
-// AI look-up of the wind speed in a national or named code (Gemini with Google Search).
+// AI look-up of the wind speed in a national or named code (the AI connection chosen in the shell, with web search).
 // With no code name typed, the AI first finds the official wind code of the site's country, then its value for the site.
 // Codes that give a wind pressure (for example Russia SP 20.13330, w0 in kPa) are converted to a speed.
 {
@@ -16,7 +16,7 @@ T.codeAiUI = () => {
 async function run() {
   const out = $('cAiOut'), site = S.site, named = userCode();
   if (!named && !site.country) { out.innerHTML = '<b style="color:#c4124f">Place the site first, or type a code name.</b>'; return; }
-  if (!window.AIX || !AIX.hasGemini()) { out.innerHTML = '<b style="color:#c4124f">Add your Gemini API key on the Start page (AI activation) first.</b>'; return; }
+  if (!window.AIX || !AIX.has()) { AIShell.message('No AI connection', 'This step needs an AI connection. Open the menu Activate at the top and set up one connection (Gemini free tier works). The rest of the app works without AI.', 'warn'); return; }
   const where = site.lat != null ? `${site.country || 'unknown country'}, latitude ${site.lat.toFixed(4)}, longitude ${site.lng.toFixed(4)}` : 'not given';
   const task = named
     ? `Code named by the engineer: "${named}". Use only this code.`
@@ -32,7 +32,7 @@ Reply with JSON only:
   $('cAi').disabled = true; out.textContent = named ? 'The AI is searching the code…' : `The AI is looking for the wind code of ${site.country}… (up to a minute)`;
   try {
     const r = await AIX.ask(prompt);
-    const src = (r.sources || []).filter(x => x && x.url).slice(0, 5).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join('<br>');
+    const src = (r.sources || []).filter(x => x && x.url).slice(0, 5).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join('<br>') + `<br><span class="note">Answered by ${esc(r.ai)}.</span>`;
     const val = parseFloat(r.value);
     if (r.code && !named) { $('cname').value = r.code; }
     if (!r.found || !(val > 0)) {
