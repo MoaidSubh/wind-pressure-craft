@@ -16,7 +16,7 @@ How to use it
 6. Member loads: frames, wind columns, purlins and girts with their tributary strips, line loads, reactions and moments, and export to STAAD.Pro / ETABS (.std) and Robot (.str).
 
 Projects
-Press the 📁 project button at the top. New project: type a name, then choose a folder; the app keeps all your inputs in the file <name>.wasb.json in that folder. Save writes the file again (● means changes not saved), Save as… makes a copy with a new name or folder, Open project reads a project back, and Close project clears the app for the next one. When a project folder is open, exports (.std, .str) are saved in the same folder.
+Press the 📁 Project manager button at the top; the Start page shows the open project, its file and its location. New project: type a name, then choose a folder; the app keeps all your inputs in the file <name>.wasb.json in that folder. Save writes the file again (● means changes not saved), Save as… makes a copy with a new name or folder, Open project reads a project back (look for the file ending .wasb.json), and Close project clears the app for the next one. When a project folder is open, exports (.std, .str) are saved in the same folder.
 On a computer (Chrome or Edge) and in the Android app the app writes straight into the folder. On iPhone and iPad, Safari cannot keep a folder: Save opens the share sheet, choose Save to Files and the folder you want; Open project lets you pick the file. Keys for AI and Google Maps are never put in a project file.
 
 AI

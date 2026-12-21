@@ -12,10 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="ai-shell.css?v=1.4.1">
+<link rel="stylesheet" href="ai-shell.css?v=1.4.2">
 <title>Wind_Action_Steel_Build_I</title>
 <meta name="claude:search" content="Wind_Action_Steel_Build_I: an iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.4.1">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.4.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -158,6 +158,10 @@ body.isbusy{cursor:wait}
 .projbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:60vw;padding:0 14px;border:1px solid #1F3864;border-radius:12px;background:#eef3fb;color:#1F3864;font:600 15px Inter,sans-serif;cursor:pointer}
 .projbtn.none{background:#fff;color:#5b6b80;border-style:dashed}
 .projbtn .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.projbtn .pd{color:#e8590c;font-size:13px}
+.projbox{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;border-left:6px solid #1F3864}
+.projbox .pt{font:700 18px Inter,sans-serif;color:#1F3864;flex:1 1 100%}.projbox .pk{font-size:14px;color:#5b6b80}.projbox .pv{font-size:15px;font-weight:600;word-break:break-all}
+.projbox .pf{display:flex;flex-direction:column}.projbox .warn{color:#e8590c}
+.projext{font:700 17px ui-monospace,Menlo,monospace;background:#eef3fb;border:1px solid #b8c4d6;border-radius:8px;padding:6px 10px;display:inline-block}
 .projinfo{margin:4px 0;font-size:15px}.projlab{display:flex;flex-direction:column;gap:6px;font-weight:600}.projlab input{font-size:16px;min-height:44px;padding:0 10px;border:1px solid #b8c4d6;border-radius:10px}
 .projlist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 #projflash{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#2b8a3e;color:#fff;border-radius:12px;padding:10px 18px;font:600 15px Inter,sans-serif;box-shadow:0 6px 24px #0005}
@@ -213,8 +217,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </header>
 
 <section class="page" id="pg-home">
+  <div class="limits card projbox" id="projBox" style="max-width:1264px;margin:10px auto 0"></div>
   <div class="limits card grp g-bldg" id="startB" style="max-width:1264px;margin:10px auto 14px">
-    <h2 class="gt">1. Your building</h2>
+    <h2 class="gt">1. Building Dimension</h2>
     <div class="grid4">
       <label>Width, span B (m), from the end wall bays<input id="sB" type="number" readonly tabindex="-1" class="ro"></label>
       <label>Length L (m), from the frame bays<input id="sL" type="number" readonly tabindex="-1" class="ro"></label>
@@ -555,26 +560,26 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     </div>
   </div>
 </section>
-<script src="ai-shell.js?v=1.4.1"></script>
-<script src="shell-init.js?v=1.4.1"></script>
-<script src="engine.js?v=1.4.1"></script>
-<script src="lbm.js?v=1.4.1"></script>
-<script src="app.js?v=1.4.1"></script>
-<script src="loads.js?v=1.4.1"></script>
-<script src="export.js?v=1.4.1"></script>
+<script src="ai-shell.js?v=1.4.2"></script>
+<script src="shell-init.js?v=1.4.2"></script>
+<script src="engine.js?v=1.4.2"></script>
+<script src="lbm.js?v=1.4.2"></script>
+<script src="app.js?v=1.4.2"></script>
+<script src="loads.js?v=1.4.2"></script>
+<script src="export.js?v=1.4.2"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=1.4.1"></script>
-<script src="ai.js?v=1.4.1"></script>
+<script src="site.js?v=1.4.2"></script>
+<script src="ai.js?v=1.4.2"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=1.4.1"></script>
-<script src="era5.js?v=1.4.1"></script>
-<script src="terrai.js?v=1.4.1"></script>
-<script src="codeai.js?v=1.4.1"></script>
-<script src="geom.js?v=1.4.1"></script>
-<script src="ui.js?v=1.4.1"></script>
-<script src="project.js?v=1.4.1"></script>
+<script src="livemap.js?v=1.4.2"></script>
+<script src="era5.js?v=1.4.2"></script>
+<script src="terrai.js?v=1.4.2"></script>
+<script src="codeai.js?v=1.4.2"></script>
+<script src="geom.js?v=1.4.2"></script>
+<script src="ui.js?v=1.4.2"></script>
+<script src="project.js?v=1.4.2"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
 <p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>
