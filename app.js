@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: innerWidth < 500 ? 2.2 : 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 

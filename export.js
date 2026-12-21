@@ -177,6 +177,7 @@ let dl = null;
 const webSave = {
   async save({ filename, data }) {
     const text = await data.text();
+    if (window.WTProject && await WTProject.saveExport(filename, text)) return 'project'; // into the project folder
     if (window.AndroidApp && AndroidApp.saveText) { AndroidApp.saveText(filename, text); return; }
     const file = new File([text], filename, { type: 'text/plain' });
     if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
@@ -188,7 +189,7 @@ const webSave = {
 document.querySelectorAll('[data-exp]').forEach(b => b.onclick = async () => {
   const f = fileFor(b.dataset.exp); if (!f) return;
   $('expText').textContent = f.text; $('expName').textContent = f.filename;
-  try { await dl.save({ filename: f.filename, data: new Blob([f.text], { type: 'text/plain' }) }); $('expMsg').textContent = `Saved ${f.filename}.`; }
+  try { const w = await dl.save({ filename: f.filename, data: new Blob([f.text], { type: 'text/plain' }) }); $('expMsg').textContent = w === 'project' ? `Saved ${f.filename} in the project folder (${WTProject.folder}).` : `Saved ${f.filename}.`; }
   catch (e) { $('expMsg').textContent = 'The file was not saved. You can copy the text below instead.'; }
 });
 document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const f = fileFor(b.dataset.show); if (!f) return; $('expText').textContent = f.text; $('expName').textContent = f.filename; $('expBox').open = true; });

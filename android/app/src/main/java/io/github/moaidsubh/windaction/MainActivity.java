@@ -10,6 +10,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.database.Cursor;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -36,7 +38,7 @@ public class MainActivity extends Activity {
     static final String APP_URL = "https://moaidsubh.github.io/wind-pressure-craft/";
     static final String APP_HOST = "moaidsubh.github.io";
     static final String APP_PATH = "/wind-pressure-craft";
-    private static final int REQ_FILE = 1, REQ_LOCATION = 2;
+    private static final int REQ_FILE = 1, REQ_LOCATION = 2, REQ_TREE = 3;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -125,6 +127,19 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
+        if (code == REQ_TREE) {
+            String uri = null;
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    uri = tree.toString();
+                } catch (Exception e) { uri = null; }
+            }
+            String arg = uri == null ? "null" : "'" + uri.replace("\\", "\\\\").replace("'", "\\'") + "'";
+            web.evaluateJavascript("window.WTProject && WTProject._androidFolder(" + arg + ")", null);
+            return;
+        }
         if (code == REQ_FILE && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCallback = null;
@@ -168,6 +183,91 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 toast("The file could not be saved. Use Show and Copy instead.");
             }
+        }
+
+        /** Project folder: the user picks a folder once; the app keeps the right to write there. */
+        @JavascriptInterface
+        public void pickFolder() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, REQ_TREE); }
+                catch (ActivityNotFoundException e) { web.evaluateJavascript("window.WTProject && WTProject._androidFolder(null)", null); }
+            });
+        }
+
+        /** Write (or overwrite) a text file with this name in the chosen folder. Returns true when saved. */
+        @JavascriptInterface
+        public boolean writeInFolder(String treeUri, String name, String text) {
+            try {
+                Uri tree = Uri.parse(treeUri);
+                String treeId = DocumentsContract.getTreeDocumentId(tree);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId);
+                Uri target = null;
+                try (Cursor c = getContentResolver().query(children, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                    while (c != null && c.moveToNext()) {
+                        if (name.equals(c.getString(1))) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break; }
+                    }
+                }
+                if (target == null) {
+                    Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId);
+                    target = DocumentsContract.createDocument(getContentResolver(), parent, name.endsWith(".json") ? "application/json" : "application/octet-stream", name);
+                }
+                if (target == null) return false;
+                try (OutputStream os = getContentResolver().openOutputStream(target, "wt")) { os.write(text.getBytes(StandardCharsets.UTF_8)); }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Names of the files in the chosen folder, as a JSON list. */
+        @JavascriptInterface
+        public String listFolder(String treeUri) {
+            org.json.JSONArray a = new org.json.JSONArray();
+            try {
+                Uri tree = Uri.parse(treeUri);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+                try (Cursor c = getContentResolver().query(children, new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                    while (c != null && c.moveToNext()) a.put(c.getString(0));
+                }
+            } catch (Exception e) { /* empty list */ }
+            return a.toString();
+        }
+
+        /** Read a text file with this name from the chosen folder; null if it is not there. */
+        @JavascriptInterface
+        public String readInFolder(String treeUri, String name) {
+            try {
+                Uri tree = Uri.parse(treeUri);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+                Uri target = null;
+                try (Cursor c = getContentResolver().query(children, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                    while (c != null && c.moveToNext()) if (name.equals(c.getString(1))) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break; }
+                }
+                if (target == null) return null;
+                try (java.io.InputStream in = getContentResolver().openInputStream(target)) {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                    return new String(b.toByteArray(), StandardCharsets.UTF_8);
+                }
+            } catch (Exception e) { return null; }
+        }
+
+        /** Is the app still allowed to write in this folder? */
+        @JavascriptInterface
+        public boolean canWrite(String treeUri) {
+            for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions())
+                if (p.getUri().toString().equals(treeUri) && p.isWritePermission()) return true;
+            return false;
+        }
+
+        /** A readable folder name for the screen. */
+        @JavascriptInterface
+        public String folderName(String treeUri) {
+            try { String id = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri)); return id.contains(":") ? id.substring(id.indexOf(':') + 1) : id; }
+            catch (Exception e) { return "chosen folder"; }
         }
 
         private void toast(final String msg) {
