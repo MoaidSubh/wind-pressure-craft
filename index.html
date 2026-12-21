@@ -118,6 +118,7 @@ body.isbusy{cursor:wait}
 .vopt{border:2px solid #f3c4a8;border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--panel)}.vopt.sel{border-color:#e8590c;background:rgba(232,89,12,.06);box-shadow:0 0 0 2px #e8590c inset}
 .vpick{flex-direction:row!important;align-items:center;gap:10px!important;font:700 17px Inter,sans-serif!important;color:var(--ink)!important;margin-bottom:8px;cursor:pointer}.vpick input{width:24px;height:24px;min-height:24px;accent-color:#e8590c;flex:none}
 .vbox{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg)}.vbox b{font:700 24px "Space Grotesk",sans-serif}.vbox span:last-child{font-size:13px;color:var(--mute)}
+.urow{display:flex;align-items:center;gap:10px;font-weight:600}.useg{display:inline-flex;border:2px solid #e8590c;border-radius:10px;overflow:hidden}.useg button{min-height:40px;min-width:64px;border:0;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer}.useg button[aria-pressed=true]{background:#e8590c;color:#fff}
 </style>
 </head>
 <body>
@@ -177,6 +178,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.3: Units button at the top of Wind speed (m/s or km/h). The code box no longer shows VERIFY and Use it: for countries without a built-in code value the box starts with an estimate and one short note says to replace it with the code value.</li>
       <li>v0.13.2: Wind speed card shows three values one under the other, each in its own box: 1. weather record (Compute button first), 2. code of the country, 3. custom value. Tick the one to use; the design value and Apply are at the bottom.</li>
       <li>v0.13.1: simpler Wind speed card in 3 steps: choose the source (code or weather record), set it, then apply; the design value is shown large at the top. Altitude moved to Site location, default terrain to the Terrain card. All command buttons red, info buttons green.</li>
       <li>v0.13.0: easier to use: each group of functions has its own frame colour and a big coloured title; explanations open in a pop-up from the ⓘ button; an hourglass shows while the app is working; the AI card shows which AI is active, and the selector always matches it.</li>
@@ -284,7 +286,8 @@ body.isbusy{cursor:wait}
       </form>
       <form class="card grp g-wind" id="wform" autocomplete="off" style="margin-top:12px">
         <h2 class="gt">Wind speed</h2>
-        <p class="wstep" style="margin-top:0">Get the values, then tick the one to use.</p>
+        <div class="urow"><span>Units</span><div class="useg" role="group" aria-label="Units"><button type="button" data-u="ms" aria-pressed="true">m/s</button><button type="button" data-u="kmh" aria-pressed="false">km/h</button></div></div>
+        <p class="wstep" style="margin-top:8px">Get the values, then tick the one to use.</p>
         <select id="vsrc" hidden><option value="era">Weather record</option><option value="code" selected>Code</option><option value="custom">Custom</option></select>
         <div class="vopt" data-src="era">
           <label class="vpick"><input type="radio" name="vpick" value="era"><span>1. Weather record (ERA5, since 1940)</span></label>
@@ -297,11 +300,11 @@ body.isbusy{cursor:wait}
           <label class="vpick"><input type="radio" name="vpick" value="code"><span>2. Code of the country</span></label>
           <label>Code (National Annex)<select id="na"></select></label>
           <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
-          <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (m/s)</span><input id="vmap" type="number" step="0.1"></label>
+          <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (<span class="uName">m/s</span>)</span><input id="vmap" type="number" step="0.1"></label>
           <div id="otherRow" style="margin-top:8px">
-            <div class="sug" id="sugBox" hidden></div>
+            <div class="note" id="sugBox" style="margin:0 0 8px" hidden></div>
             <div class="grid">
-              <label><span>Value in the code (m/s)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
+              <label><span>Value in the code (<span class="uName">m/s</span>)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
               <label><span>Type of speed</span><select id="gtype"><option value="mean">10-minute mean</option><option value="gust">3-second gust</option></select></label>
             </div>
           </div>
@@ -310,7 +313,7 @@ body.isbusy{cursor:wait}
         <div class="vopt" data-src="custom">
           <label class="vpick"><input type="radio" name="vpick" value="custom"><span>3. Custom value</span></label>
           <div class="grid">
-            <label><span>Your value (m/s)</span><input id="cust" type="number" step="0.5" placeholder="e.g. 28"></label>
+            <label><span>Your value (<span class="uName">m/s</span>)</span><input id="cust" type="number" step="0.5" placeholder="e.g. 28"></label>
             <label><span>Type of speed</span><select id="ctype"><option value="mean">10-minute mean</option><option value="gust">3-second gust</option></select></label>
           </div>
           <div class="vbox"><span>v<sub>b,0</sub></span><b id="vCust">–</b><span id="vCustSub"></span></div>

@@ -33,6 +33,12 @@ const SUG = {
   'Qatar': { v: 40, type: 'gust', ref: 'QCS', basis: 'Estimate. Check QCS and the authority\'s requirement.' }
 };
 const site = { lat: null, lng: null, country: null };
+// Units for wind speeds on the Site page: values are kept in m/s inside the app.
+let unit = (() => { try { return localStorage.getItem('wt-unit') || 'ms'; } catch (e) { return 'ms'; } })();
+const fu = () => unit === 'kmh' ? 3.6 : 1, uName = () => unit === 'kmh' ? 'km/h' : 'm/s';
+const inV = id => (parseFloat($(id).value) || 0) / fu(); // field value in m/s
+const showV = x => x ? (x * fu()).toFixed(unit === 'kmh' ? 1 : 2) + ' ' + uName() : '–';
+const r1 = x => +(x * fu()).toFixed(1);
 T.site = site;
 
 // ---------- map ----------
@@ -108,7 +114,7 @@ function setSite(lat, lng) {
   $('gmap').href = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`; $('gmap').hidden = false;
   $('country').textContent = site.country || 'Sea or unknown country';
   if (site.country && NA[site.country]) $('na').value = site.country; else $('na').value = 'other';
-  if (SUG[site.country] && !$('gust').dataset.touched) { $('gust').value = SUG[site.country].v; $('gtype').value = SUG[site.country].type; }
+  if (SUG[site.country] && !$('gust').dataset.touched) { $('gust').value = r1(SUG[site.country].v); $('gtype').value = SUG[site.country].type; }
   naUI(); mark(); save(); tSug = null; $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
   if (T.onSite) T.onSite(lat, lng);
 }
@@ -133,19 +139,18 @@ $('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') +
 function naUI() {
   const c = NA[$('na').value], z = $('zone');
   $('zoneRow').hidden = !(c && c.zones); $('mapRow').hidden = !(c && c.map); $('otherRow').hidden = !!c;
-  if (c && c.zones) { const old = z.value; z.innerHTML = c.zones.map((q, i) => `<option value="${i}">${q[0]}, vb,0 = ${q[1]} m/s</option>`).join(''); if (old && +old < c.zones.length) z.value = old; }
-  if (c && c.map && !$('vmap').dataset.touched) $('vmap').value = c.map[2];
-  if (c && c.map) $('vmap').setAttribute('min', c.map[0]), $('vmap').setAttribute('max', c.map[1]);
+  if (c && c.zones) { const old = z.value; z.innerHTML = c.zones.map((q, i) => `<option value="${i}">${q[0]}, vb,0 = ${showV(q[1])}</option>`).join(''); if (old && +old < c.zones.length) z.value = old; }
+  if (c && c.map && !$('vmap').dataset.touched) $('vmap').value = r1(c.map[2]);
+  if (c && c.map) $('vmap').setAttribute('min', r1(c.map[0])), $('vmap').setAttribute('max', r1(c.map[1]));
   calcV();
 }
 function calcV() {
   const c = NA[$('na').value], A = Math.max(0, parseFloat($('alt').value) || 0);
   let v = null, how = ''; $('sugBox').hidden = true;
   if (!c) {
-    const sg = SUG[site.country], x = parseFloat($('gust').value), gt = $('gtype').value;
+    const sg = SUG[site.country], x = +inV('gust').toFixed(3), gt = $('gtype').value;
     $('sugBox').hidden = !sg;
-    if (sg) $('sugBox').innerHTML = `<b>Estimate for ${site.country}:</b> <b class="v">${sg.v} m/s</b> ${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}<span class="flag">VERIFY</span> <button type="button" class="btn" id="sugUse" style="min-height:36px;margin:4px 0">Use it</button><details><summary>Where it comes from</summary>${sg.ref}. ${sg.basis}</details>`;
-    if (sg) $('sugUse').onclick = () => { $('gust').value = sg.v; $('gtype').value = sg.type; delete $('gust').dataset.touched; calcV(); save(); };
+    if (sg) $('sugBox').innerHTML = `No ${site.country} code value is built into the app, so the box below starts with an estimate of ${showV(sg.v)} (${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}) from neighbouring codes. Replace it with the value from your code. <details><summary>Where the estimate comes from</summary>${sg.ref}. ${sg.basis}</details>`;
     if (x > 0 && gt === 'gust') { v = x / 1.43; how = `3-second gust ${x} m/s ÷ 1.43 (gust to 10-minute mean, open terrain) = ${v.toFixed(2)} m/s.`; }
     else if (x > 0) { v = x; how = `10-minute mean basic wind velocity v<sub>b,0</sub> = ${x} m/s from the local code.`; }
     else how = 'Enter the basic wind speed from your local code and say whether it is a 10-minute mean or a 3-second gust.';
@@ -155,7 +160,7 @@ function calcV() {
     if (c.alt === 'it' && A > q[2]) { v = q[1] + q[3] * (A - q[2]); how += ` + k<sub>a</sub>(a<sub>s</sub> − a<sub>0</sub>) = ${q[1]} + ${q[3]} × (${A} − ${q[2]}) = ${v.toFixed(2)} m/s`; }
     else if (c.alt === 'it') how += ` (altitude ${A} m is below a<sub>0</sub> = ${q[2]} m)`;
   } else {
-    const vm = parseFloat($('vmap').value) || c.map[2];
+    const vm = +inV('vmap').toFixed(3) || c.map[2];
     if (c.alt === 'uk') { const ca = 1 + 0.001 * A; v = vm * ca; how = `${c.ref}: v<sub>b,0</sub> = v<sub>b,map</sub> × c<sub>alt</sub> = ${vm} × (1 + 0.001 × ${A}) = ${v.toFixed(2)} m/s (c<sub>alt</sub> for z ≤ 10 m, conservative above)`; }
     else { v = vm; how = `${c.ref}: v<sub>b,0</sub> = ${vm} m/s`; }
   }
@@ -163,11 +168,11 @@ function calcV() {
   site.vCode = v;
   const E = T.era && T.era.ok && T.era.lat === site.lat && T.era.lng === site.lng ? T.era : null;
   if (T.eraCompare) T.eraCompare(v, E);
-  const cx = parseFloat($('cust').value), cg = $('ctype').value === 'gust', vc = cx > 0 ? (cg ? cx / 1.43 : cx) : null;
-  const f2 = x => x ? x.toFixed(2) + ' m/s' : '–', zc = NA[$('na').value];
+  const cx = +inV('cust').toFixed(3), cg = $('ctype').value === 'gust', vc = cx > 0 ? (cg ? cx / 1.43 : cx) : null;
+  const f2 = showV, zc = NA[$('na').value];
   $('vEra').textContent = f2(E && E.vb); $('vEraSub').textContent = E ? `50-year, ${E.y0} to ${E.y1}` : 'press Compute';
-  $('vCode').textContent = f2(v); $('vCodeSub').textContent = zc ? zc.ref + (zc.zones ? ', ' + zc.zones[+$('zone').value || 0][0] : '') : (SUG[site.country] && parseFloat($('gust').value) === SUG[site.country].v ? 'estimate for ' + site.country + ': verify' : site.country ? site.country + ' code' : '');
-  $('vCust').textContent = f2(vc); $('vCustSub').textContent = vc && cg ? `${cx} m/s gust ÷ 1.43` : '';
+  $('vCode').textContent = f2(v); $('vCodeSub').textContent = zc ? zc.ref + (zc.zones ? ', ' + zc.zones[+$('zone').value || 0][0] : '') : (SUG[site.country] && Math.abs(inV('gust') - SUG[site.country].v) < 0.05 ? 'estimate, replace with your code value' : site.country ? site.country + ' code' : '');
+  $('vCust').textContent = f2(vc); $('vCustSub').textContent = vc && cg ? `${showV(cx)} gust ÷ 1.43` : '';
   const src = $('vsrc').value, codeHow = how;
   if (src === 'era') { v = E ? E.vb : null; how = E ? `ERA5 weather record (${E.y0} to ${E.y1}, ${E.n} years): 50-year value v<sub>b,0</sub> = ${E.vb.toFixed(2)} m/s.` : 'Press Compute from the weather record.'; }
   else if (src === 'custom') { v = vc; how = vc ? (cg ? `Custom 3-second gust ${cx} m/s ÷ 1.43 = ${vc.toFixed(2)} m/s.` : `Custom value v<sub>b,0</sub> = ${cx} m/s.`) : 'Type your value.'; }
@@ -178,6 +183,18 @@ function calcV() {
 }
 ['na', 'zone', 'alt', 'vmap', 'gust', 'gtype', 'vsrc', 'cust', 'ctype', 'cd0', 'cd90', 'cd180', 'cd270'].forEach(id => $(id).addEventListener('input', () => { if (id === 'vmap' || id === 'gust') $(id).dataset.touched = 1; id === 'na' ? naUI() : calcV(); save(); }));
 $('na').addEventListener('change', naUI);
+function unitUI() {
+  document.querySelectorAll('.uName').forEach(e => e.textContent = uName());
+  document.querySelectorAll('.useg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === unit)));
+}
+document.querySelectorAll('.useg button').forEach(b => b.onclick = () => {
+  if (b.dataset.u === unit) return;
+  const k = b.dataset.u === 'kmh' ? 3.6 : 1 / 3.6;
+  for (const id of ['gust', 'cust', 'vmap']) { const x = parseFloat($(id).value); if (x) $(id).value = +(x * k).toFixed(1); }
+  unit = b.dataset.u; try { localStorage.setItem('wt-unit', unit); } catch (e) {}
+  unitUI(); naUI(); save();
+});
+unitUI();
 document.querySelectorAll('#wform input[name=vpick]').forEach(r => r.addEventListener('change', () => { $('vsrc').value = r.value; calcV(); save(); }));
 $('ctype').addEventListener('change', () => { calcV(); save(); });
 $('gtype').addEventListener('change', () => { calcV(); save(); });
@@ -187,7 +204,7 @@ $('apply').onclick = () => {
   for (const d of [0, 90, 180, 270]) T.state.catDir[d] = $('cd' + d).value;
   site.applied = { v, cat: $('scat').value, zone: $('vsrc').value === 'custom' ? 'Custom value' : $('vsrc').value === 'era' && T.era && T.era.ok ? 'ERA5 50-year value (weather record)' : $('na').value + (NA[$('na').value]?.zones ? ', ' + NA[$('na').value].zones[+$('zone').value][0] : '') };
   $('vb0').dispatchEvent(new Event('input', { bubbles: true }));
-  $('applyMsg').textContent = `Applied: v_b,0 = ${v.toFixed(2)} m/s, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
+  $('applyMsg').textContent = `Applied: v_b,0 = ${showV(v)}${unit === 'kmh' ? ' (' + v.toFixed(2) + ' m/s)' : ''}, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
   save();
 };
 function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
