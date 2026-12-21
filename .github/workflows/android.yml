@@ -1,0 +1,53 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Signing key (only if the repository has the secrets)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
+      - name: Build the APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk Wind_Action_Steel_Build_I.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wind_Action_Steel_Build_I-apk
+          path: Wind_Action_Steel_Build_I.apk
+      - name: Publish the APK as the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android
+          name: Android app (Wind_Action_Steel_Build_I)
+          body: |
+            Android app for Wind_Action_Steel_Build_I. It opens https://moaidsubh.github.io/wind-pressure-craft/ full screen, so app updates arrive by themselves.
+            Install: download Wind_Action_Steel_Build_I.apk on the phone, open it, and allow "Install unknown apps" for your browser when Android asks.
+          files: Wind_Action_Steel_Build_I.apk
+          make_latest: true

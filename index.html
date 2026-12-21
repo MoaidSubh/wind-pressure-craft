@@ -12,10 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="ai-shell.css?v=1.2.0">
+<link rel="stylesheet" href="ai-shell.css?v=1.3.0">
 <title>Wind_Action_Steel_Build_I</title>
 <meta name="claude:search" content="Wind_Action_Steel_Build_I: an iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.2.0">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.3.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -138,6 +138,16 @@ body.isbusy{cursor:wait}
 .bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
 .orirow .inl{flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.orirow .inl input{width:86px;min-height:40px;flex:none;padding:0 8px}.orirow select{width:auto;min-height:40px}#lmMove.on{background:#7048e8}
 .grid .wide{grid-column:1/-1}input.ro{background:#eef1f3;color:var(--ink);border-style:dashed}.bayhelp{font-size:13px}
+@media (max-width:640px){
+ .shell-header{gap:6px 8px;padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+ .shell-logo{height:26px}.shell-title{flex:1 1 0;min-width:0}.shell-title b{font-size:14px;white-space:normal;line-height:1.2;word-break:break-word}.shell-title small{display:none}
+ .shell-badge{width:46px;height:46px;font-size:10px}
+ .shell-buttons{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .shell-buttons::-webkit-scrollbar{display:none}.shell-buttons .shell-btn{flex:none;padding:0 12px;font-size:14px}
+ .shell-reg{display:none}
+ header.apphead{padding:8px 8px 4px}nav.pages{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}nav.pages::-webkit-scrollbar{display:none}nav.pages a{flex:none;padding:0 14px}
+ .limits{margin-left:8px!important;margin-right:8px!important}
+}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.hgrid .card{margin:0}
 .geo5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.geo5 figure{margin:0}.geo5 .g3{grid-column:1/-1}
 .geo5 canvas{background:#06222e;border-radius:12px}#gv3d{height:min(52vh,520px)}.gv2{aspect-ratio:16/10;height:auto}
@@ -499,25 +509,25 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="ai-shell.js?v=1.2.0"></script>
-<script src="shell-init.js?v=1.2.0"></script>
-<script src="engine.js?v=1.2.0"></script>
-<script src="lbm.js?v=1.2.0"></script>
-<script src="app.js?v=1.2.0"></script>
-<script src="loads.js?v=1.2.0"></script>
-<script src="export.js?v=1.2.0"></script>
+<script src="ai-shell.js?v=1.3.0"></script>
+<script src="shell-init.js?v=1.3.0"></script>
+<script src="engine.js?v=1.3.0"></script>
+<script src="lbm.js?v=1.3.0"></script>
+<script src="app.js?v=1.3.0"></script>
+<script src="loads.js?v=1.3.0"></script>
+<script src="export.js?v=1.3.0"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=1.2.0"></script>
-<script src="ai.js?v=1.2.0"></script>
+<script src="site.js?v=1.3.0"></script>
+<script src="ai.js?v=1.3.0"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=1.2.0"></script>
-<script src="era5.js?v=1.2.0"></script>
-<script src="terrai.js?v=1.2.0"></script>
-<script src="codeai.js?v=1.2.0"></script>
-<script src="geom.js?v=1.2.0"></script>
-<script src="ui.js?v=1.2.0"></script>
+<script src="livemap.js?v=1.3.0"></script>
+<script src="era5.js?v=1.3.0"></script>
+<script src="terrai.js?v=1.3.0"></script>
+<script src="codeai.js?v=1.3.0"></script>
+<script src="geom.js?v=1.3.0"></script>
+<script src="ui.js?v=1.3.0"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
 <p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>

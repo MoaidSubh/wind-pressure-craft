@@ -29,6 +29,10 @@ What this version covers
 - Purlins, girts and wind columns are treated as simply supported single spans.
 - Export writes the selected member with centrelines set inside the cladding skin. STAAD.Pro and ETABS read the .std file; the Robot .str file is a first version.
 
+Phone and tablet apps
+- iPhone / iPad: open the app link in Safari, tap Share, then Add to Home Screen.
+- Android: download the app from https://github.com/MoaidSubh/wind-pressure-craft/releases/latest/download/Wind_Action_Steel_Build_I.apk, open it and allow the install when Android asks.
+
 Always check the results before design. AI answers can be wrong.`;
   const ABOUT = `ABOUT
 

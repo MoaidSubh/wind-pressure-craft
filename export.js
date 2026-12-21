@@ -173,7 +173,18 @@ function fileFor(kind) {
   return { filename: base + (kind === 'etabs' ? '_for_etabs.std' : '_staad.std'), text: staad(last.model, cases, last.o, last.M) };
 }
 let dl = null;
-(async () => { try { dl = await window.claude?.use?.('downloads'); } catch (e) { dl = null; } document.querySelectorAll('[data-exp]').forEach(b => b.hidden = !dl); $('dlNote').hidden = !!dl; })();
+// Saving a file: the Claude app's downloads, the Android app's own save, the phone's share sheet, or a normal download.
+const webSave = {
+  async save({ filename, data }) {
+    const text = await data.text();
+    if (window.AndroidApp && AndroidApp.saveText) { AndroidApp.saveText(filename, text); return; }
+    const file = new File([text], filename, { type: 'text/plain' });
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+};
+(async () => { try { dl = await window.claude?.use?.('downloads'); } catch (e) { dl = null; } if (!dl && !window.claude) dl = webSave; document.querySelectorAll('[data-exp]').forEach(b => b.hidden = !dl); $('dlNote').hidden = !!dl; })();
 document.querySelectorAll('[data-exp]').forEach(b => b.onclick = async () => {
   const f = fileFor(b.dataset.exp); if (!f) return;
   $('expText').textContent = f.text; $('expName').textContent = f.filename;
