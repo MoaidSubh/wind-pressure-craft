@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '0.15.3';
+const APP_VERSION = '0.15.4';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
@@ -59,6 +59,8 @@ function faceRole(id) {
   const [ww, lw] = ({ 0: ['x0', 'xB'], 180: ['xB', 'x0'], 90: ['y0', 'yL'], 270: ['yL', 'y0'] })[state.dir];
   return id === ww ? 'D' : id === lw ? 'E' : 'side';
 }
+// 3D polygon area; clipping a zone that ends exactly at the ridge leaves a zero-area sliver on the other slope
+function polyArea(p) { let x = 0, y = 0, z = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; x += a[1] * b[2] - a[2] * b[1]; y += a[2] * b[0] - a[0] * b[2]; z += a[0] * b[1] - a[1] * b[0]; } return Math.hypot(x, y, z) / 2; }
 function buildPieces() {
   pieces = [];
   for (const f of faces()) {
@@ -70,6 +72,7 @@ function buildPieces() {
       if (p.length > 2) pieces.push({ poly: p, zone: z, n: f.n, face: f.id });
     }
   }
+  const tiny = 1e-4 * P.B * P.L; pieces = pieces.filter(p => polyArea(p.poly) > tiny);
 }
 function zoneAt(faceId, q) {
   const role = faceRole(faceId);

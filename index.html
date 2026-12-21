@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.3">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -172,6 +172,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.15.4: removed the extra J and H arrows near the ridge (empty zone slivers at the ridge line were getting their own arrow).</li>
       <li>v0.15.3: roof arrows spread along the roof instead of sitting on one line; the wind arrow is half as long and much thicker.</li>
       <li>v0.15.2: clearer pressure arrows on the 3D view: bigger outlined heads, every zone keeps its arrow when you zoom or turn the view, and each value sits on a dark tag. Roof case buttons renamed "Roof uplift (max suction)" and "Roof downward (max pressure)", with a green i that explains them.</li>
       <li>v0.15.1: move the building without turning it: Move building (drag the purple dot), N / S / W / E step buttons with a step in m, cm or mm, and editable East / North offsets; the rotation angle can be typed. Coordinates show more decimals for cm and mm.</li>
@@ -513,22 +514,22 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.15.3"></script>
-<script src="lbm.js?v=0.15.3"></script>
-<script src="app.js?v=0.15.3"></script>
-<script src="loads.js?v=0.15.3"></script>
-<script src="export.js?v=0.15.3"></script>
+<script src="engine.js?v=0.15.4"></script>
+<script src="lbm.js?v=0.15.4"></script>
+<script src="app.js?v=0.15.4"></script>
+<script src="loads.js?v=0.15.4"></script>
+<script src="export.js?v=0.15.4"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.15.3"></script>
-<script src="ai.js?v=0.15.3"></script>
+<script src="site.js?v=0.15.4"></script>
+<script src="ai.js?v=0.15.4"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.15.3"></script>
-<script src="era5.js?v=0.15.3"></script>
-<script src="terrai.js?v=0.15.3"></script>
-<script src="codeai.js?v=0.15.3"></script>
-<script src="ui.js?v=0.15.3"></script>
+<script src="livemap.js?v=0.15.4"></script>
+<script src="era5.js?v=0.15.4"></script>
+<script src="terrai.js?v=0.15.4"></script>
+<script src="codeai.js?v=0.15.4"></script>
+<script src="ui.js?v=0.15.4"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
 <p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>
