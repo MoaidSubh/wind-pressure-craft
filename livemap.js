@@ -1,60 +1,110 @@
-// Live map on the Site page: satellite map with search, tap to pick and "Use this point".
+// Site map: locate the building on a satellite map, then accept its location.
+// One source of truth: the building drawn on the map. Its reference corner (north-west outside corner) becomes the site
+// only when the engineer presses "Accept location"; wind speed and terrain stay locked until then.
 // Runs only when the app is opened from its own web address (the Claude sandbox blocks map services).
 // Free map: Leaflet + Esri World Imagery, search by OpenStreetMap Nominatim, altitude from Open-Meteo (Copernicus DEM).
-// Google map: used instead when a Google Maps API key is saved on the Start page.
+// Google map: used instead when a Google Maps API key is saved in Settings.
 {
 const $ = id => document.getElementById(id), S = window.SITE, T = window.WT;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const GMK = 'wt-gmaps';
+const GMK = 'wt-gmaps', BCK = 'wt-bc';
 const gkey = () => { try { return localStorage.getItem(GMK) || ''; } catch (e) { return ''; } };
 const inSandbox = !!window.claude;
-const pick = { lat: null, lng: null, alt: null, seq: 0 };
-let M = null; // map adapter: { setPick(lat,lng), setSite(lat,lng), fly(lat,lng,z), search(q) -> [{name,lat,lng}], elev(lat,lng) -> m }
+let M = null;                         // map adapter
+let bld = null;                       // building centre { lat, lng } or null
+let accepted = false, placing = false, committing = false, elevSeq = 0;
 
-function country(lat, lng) {
-  const f = S.features().find(f => d3.geoContains(f, [lng, lat]));
-  return f ? f.properties.name : null;
-}
+function country(lat, lng) { const f = S.features().find(f => d3.geoContains(f, [lng, lat])); return f ? f.properties.name : null; }
 function msg(t, bad) { const e = $('lmMsg'); e.style.color = bad ? '#c4124f' : ''; e.innerHTML = t; }
 
-async function setPick(lat, lng, zoom) {
-  pick.lat = lat; pick.lng = lng; pick.alt = null; const my = ++pick.seq;
-  M.setPick(lat, lng); if (zoom) M.fly(lat, lng, zoom);
-  const c = country(lat, lng);
-  $('lmPt').innerHTML = `<b>${lat.toFixed(6)}, ${lng.toFixed(6)}</b> · ${esc(c || 'sea or unknown country')} · altitude <span id="lmAlt">reading…</span>`;
-  $('lmG').href = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
-  $('lmUse').disabled = false; $('lmPick').hidden = false;
-  try {
-    const a = await M.elev(lat, lng);
-    if (my !== pick.seq) return;
-    pick.alt = a; $('lmAlt').textContent = Math.round(a) + ' m';
-  } catch (e) { if (my === pick.seq) $('lmAlt').textContent = 'not available (enter it by hand)'; }
+// ---------- building geometry ----------
+// The θ = 0° wind comes from the bearing set in "orient" and hits the left long wall; the length L runs at 90° to it.
+function geom() {
+  const B = parseFloat($('B').value) || 30, Lg = parseFloat($('L').value) || 60, o = S.bearing(0) * Math.PI / 180;
+  const lat0 = bld.lat, lng0 = bld.lng, k = Math.cos(lat0 * Math.PI / 180);
+  const n = [Math.sin(o), Math.cos(o)], a = [Math.sin(o + Math.PI / 2), Math.cos(o + Math.PI / 2)];
+  const at = (u, v) => [lat0 + (n[1] * u + a[1] * v) / 111320, lng0 + (n[0] * u + a[0] * v) / (111320 * k)];
+  const poly = [at(B / 2, -Lg / 2), at(B / 2, Lg / 2), at(-B / 2, Lg / 2), at(-B / 2, -Lg / 2)];
+  // Reference corner: the north-west outside corner (looking east, the nearest corner on the left).
+  const ref = poly.reduce((best, p) => (p[0] - p[1] * k) > (best[0] - best[1] * k) ? p : best);
+  const off = Math.max(B, Lg) * 0.25 + 8;
+  const labels = [
+    { at: at(B / 2 + off, 0), t: 'θ 0°', c: '#ff2e7e' }, { at: at(0, Lg / 2 + off), t: 'θ 90°', c: '#ffd400' },
+    { at: at(-B / 2 - off, 0), t: 'θ 180°', c: '#00e5ff' }, { at: at(0, -Lg / 2 - off), t: 'θ 270°', c: '#7dff4d' }];
+  return { poly, ref, labels };
+}
+function draw(fit) {
+  if (!M) return;
+  if (!bld) { M.bldg(null); return; }
+  const g = geom();
+  M.bldg(g.poly, [g.poly[0], g.poly[1]], g.labels, g.ref, [bld.lat, bld.lng]);
+  if (fit) M.fly(bld.lat, bld.lng, (parseFloat($('L').value) || 60) > 120 ? 16 : 17);
+  const c = country(g.ref[0], g.ref[1]);
+  $('lmPt').innerHTML = `Reference corner: <b>${g.ref[0].toFixed(6)}, ${g.ref[1].toFixed(6)}</b> · ${esc(c || 'sea or unknown country')}${accepted ? ' · <b style="color:#0d7a3a">accepted</b>' : ''}`;
+  $('lmG').href = `https://www.google.com/maps/search/?api=1&query=${g.ref[0].toFixed(6)},${g.ref[1].toFixed(6)}`;
+  $('lmPick').hidden = false;
 }
 
-function usePoint() {
-  if (pick.lat == null) return;
-  S.setSite(pick.lat, pick.lng);
-  if (pick.alt != null) { $('alt').value = Math.max(0, Math.round(pick.alt)); $('alt').dispatchEvent(new Event('input', { bubbles: true })); }
-  msg(`<b style="color:#0d7a3a">Site set: ${pick.lat.toFixed(5)}, ${pick.lng.toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}${pick.alt != null ? ', altitude ' + Math.round(pick.alt) + ' m' : ''}.</b> Wind speed and terrain below are updated. Press <b>Apply to the building</b> when ready.`);
-  $('sform').classList.remove('flash'); void $('sform').offsetWidth; $('sform').classList.add('flash');
+// ---------- the three steps ----------
+function ui() {
+  $('lmLocate').classList.toggle('on', placing);
+  $('lmClear').disabled = !bld;
+  $('lmAccept').disabled = !bld || accepted;
+  document.querySelectorAll('.needsite').forEach(e => e.classList.toggle('locked', !accepted));
 }
+function place(lat, lng, zoom) {
+  bld = { lat, lng }; accepted = false; placing = true;
+  draw(true); ui();
+  msg('Building placed. Tap the map to move it, turn it with the orientation buttons, then press <b>Accept location</b>.');
+}
+function locate() {
+  placing = true; ui();
+  msg(bld ? 'Tap the map to move the building, or search a place.' : 'Tap the map where the building stands, or search a place, or use My location.');
+}
+function clearLoc() {
+  bld = null; accepted = false; placing = false; elevSeq++;
+  try { localStorage.removeItem(BCK); } catch (e) {}
+  draw(false); $('lmPick').hidden = true; S.clearSite(); ui();
+  msg('Building location cleared. Press <b>Locate the building</b> to start again.');
+}
+function commit() {
+  const g = geom(); committing = true;
+  try { S.setSite(g.ref[0], g.ref[1]); } finally { committing = false; }
+  try { localStorage.setItem(BCK, JSON.stringify(bld)); } catch (e) {}
+  return g;
+}
+async function accept() {
+  if (!bld) return;
+  accepted = true; placing = false;
+  const g = commit(); draw(false); ui();
+  msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(5)}, ${g.ref[1].toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}.</b> Reading the altitude… Wind speed and terrain are now open below.`);
+  const my = ++elevSeq;
+  try {
+    const a = await M.elev(g.ref[0], g.ref[1]); if (my !== elevSeq) return;
+    $('alt').value = Math.max(0, Math.round(a)); $('alt').dispatchEvent(new Event('input', { bubbles: true }));
+    msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(5)}, ${g.ref[1].toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}, altitude ${Math.round(a)} m.</b> Wind speed and terrain are now open below.`);
+  } catch (e) { if (my === elevSeq) msg('<b style="color:#0d7a3a">Location accepted.</b> The altitude could not be read: type it in Site location.'); }
+}
+// Orientation or size changes move the reference corner: keep an accepted site in step.
+function changed() { if (!bld) return; if (accepted) commit(); draw(false); }
 
 async function doSearch() {
   const q = $('lmQ').value.trim(), out = $('lmRes'); out.innerHTML = '';
   if (!q) return;
   const p = S.parseLoc(q);
-  if (p) { setPick(p[0], p[1], 17); return; }
+  if (p) { place(p[0], p[1]); return; }
   if (/goo\.gl|maps\.app/.test(q)) { msg('A short Google Maps link holds no coordinates. Search the place name instead, or tap the map.', true); return; }
   msg('Searching…');
   try {
     const r = await M.search(q);
     if (!r.length) { msg('Nothing found. Try another spelling, a nearby town, or tap the map.', true); return; }
-    msg(r.length > 1 ? 'Pick a result, then tap the exact spot on the map.' : 'Found. Tap the exact spot on the map if needed.');
-    if (r.length === 1) { setPick(r[0].lat, r[0].lng, 16); return; }
+    if (r.length === 1) { place(r[0].lat, r[0].lng); return; }
+    msg('Pick a result.');
     out.innerHTML = r.map((x, i) => `<button type="button" class="lmr" data-i="${i}">${esc(x.name)}</button>`).join('');
-    out.querySelectorAll('.lmr').forEach(b => b.onclick = () => { const x = r[+b.dataset.i]; out.innerHTML = ''; setPick(x.lat, x.lng, 16); });
+    out.querySelectorAll('.lmr').forEach(b => b.onclick = () => { const x = r[+b.dataset.i]; out.innerHTML = ''; place(x.lat, x.lng); });
   } catch (e) { msg('Search failed: ' + esc(e.message), true); }
 }
+function onTap(lat, lng) { if (placing) place(lat, lng); else msg(accepted ? 'The location is accepted. Press <b>Locate the building</b> to move it, or <b>Clear building location</b> to start again.' : 'Press <b>Locate the building</b> first.'); }
 
 // ---------- free map (Leaflet) ----------
 function leafletMap() {
@@ -65,20 +115,20 @@ function leafletMap() {
   const hyb = L.layerGroup([sat, lbl]).addTo(map);
   L.control.layers({ 'Satellite': hyb, 'Streets': osm }, null, { position: 'topright' }).addTo(map);
   const lowz = () => $('lmap').classList.toggle('lowz', map.getZoom() < 15); map.on('zoomend', lowz); lowz();
-  const dot = (c) => L.divIcon({ className: '', html: `<div style="width:18px;height:18px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 0 0 2px ${c}55,0 1px 4px #0008"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
-  let pm = null, sm = null;
-  map.on('click', e => setPick(e.latlng.lat, e.latlng.lng));
+  const dot = c => L.divIcon({ className: '', html: `<div style="width:16px;height:16px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 1px 4px #0008"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
+  const grp = L.layerGroup().addTo(map);
+  map.on('click', e => onTap(e.latlng.lat, e.latlng.lng));
   return {
     name: 'Free satellite map',
-    setPick(lat, lng) { if (!pm) pm = L.marker([lat, lng], { icon: dot('#1e88ff'), draggable: true }).addTo(map).on('dragend', e => { const p = e.target.getLatLng(); setPick(p.lat, p.lng); }); else pm.setLatLng([lat, lng]); },
-    setSite(lat, lng) { if (!sm) sm = L.marker([lat, lng], { icon: dot('#ff2e7e'), interactive: false }).addTo(map); else sm.setLatLng([lat, lng]); },
     fly(lat, lng, z) { map.setView([lat, lng], z || Math.max(map.getZoom(), 15)); },
     resize() { map.invalidateSize(); },
-    bldg(poly, wind, labels) {
-      if (!this._b) this._b = L.layerGroup().addTo(map); this._b.clearLayers();
-      L.polygon(poly, { color: '#ffffff', weight: 2, fillColor: '#7048e8', fillOpacity: 0.45, interactive: false }).addTo(this._b);
-      L.polyline(wind, { color: '#ff2e7e', weight: 6, interactive: false }).addTo(this._b);
-      labels.forEach(l => L.marker(l.at, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="blab" style="border-color:${l.c}">${l.t}</div>`, iconSize: [0, 0] }) }).addTo(this._b));
+    bldg(poly, wind, labels, ref, centre) {
+      grp.clearLayers(); if (!poly) return;
+      L.polygon(poly, { color: '#ffffff', weight: 2, fillColor: '#7048e8', fillOpacity: 0.45, interactive: false }).addTo(grp);
+      L.polyline(wind, { color: '#ff2e7e', weight: 6, interactive: false }).addTo(grp);
+      labels.forEach(l => L.marker(l.at, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="blab" style="border-color:${l.c}">${l.t}</div>`, iconSize: [0, 0] }) }).addTo(grp));
+      L.marker(ref, { interactive: false, icon: dot('#ff2e7e') }).addTo(grp);
+      L.marker(centre, { interactive: false, icon: L.divIcon({ className: 'bcent', html: '<div></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(grp);
     },
     async search(q) {
       const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=' + encodeURIComponent(q));
@@ -107,21 +157,19 @@ function googleMap() {
   const g = google.maps, el = $('lmap');
   const map = new g.Map(el, { center: { lat: 34.8, lng: 38.5 }, zoom: 6, mapTypeId: 'hybrid', gestureHandling: 'greedy', streetViewControl: false, fullscreenControl: false });
   const geo = new g.Geocoder(), ele = new g.ElevationService();
-  const sym = c => ({ path: g.SymbolPath.CIRCLE, scale: 9, fillColor: c, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 });
-  let pm = null, sm = null;
-  map.addListener('click', e => setPick(e.latLng.lat(), e.latLng.lng()));
+  let objs = [];
+  map.addListener('click', e => onTap(e.latLng.lat(), e.latLng.lng()));
   return {
     name: 'Google Maps',
-    setPick(lat, lng) { if (!pm) { pm = new g.Marker({ map, position: { lat, lng }, icon: sym('#1e88ff'), draggable: true }); pm.addListener('dragend', e => setPick(e.latLng.lat(), e.latLng.lng())); } else pm.setPosition({ lat, lng }); },
-    setSite(lat, lng) { if (!sm) sm = new g.Marker({ map, position: { lat, lng }, icon: sym('#ff2e7e'), clickable: false }); else sm.setPosition({ lat, lng }); },
     fly(lat, lng, z) { map.setCenter({ lat, lng }); map.setZoom(z || Math.max(map.getZoom(), 15)); },
     resize() {},
-    bldg(poly, wind, labels) {
-      (this._b || []).forEach(o => o.setMap(null)); this._b = [];
+    bldg(poly, wind, labels, ref, centre) {
+      objs.forEach(o => o.setMap(null)); objs = []; if (!poly) return;
       const P = a => a.map(([lat, lng]) => ({ lat, lng }));
-      this._b.push(new g.Polygon({ map, paths: P(poly), strokeColor: '#fff', strokeWeight: 2, fillColor: '#7048e8', fillOpacity: 0.45, clickable: false }));
-      this._b.push(new g.Polyline({ map, path: P(wind), strokeColor: '#ff2e7e', strokeWeight: 6, clickable: false }));
-      labels.forEach(l => this._b.push(new g.Marker({ map, position: { lat: l.at[0], lng: l.at[1] }, icon: { path: g.SymbolPath.CIRCLE, scale: 0 }, label: { text: l.t.replace(/<[^>]+>/g, ''), color: '#fff', fontWeight: '700' }, clickable: false })));
+      objs.push(new g.Polygon({ map, paths: P(poly), strokeColor: '#fff', strokeWeight: 2, fillColor: '#7048e8', fillOpacity: 0.45, clickable: false }));
+      objs.push(new g.Polyline({ map, path: P(wind), strokeColor: '#ff2e7e', strokeWeight: 6, clickable: false }));
+      labels.forEach(l => objs.push(new g.Marker({ map, position: { lat: l.at[0], lng: l.at[1] }, icon: { path: g.SymbolPath.CIRCLE, scale: 0 }, label: { text: l.t, color: '#fff', fontWeight: '700' }, clickable: false })));
+      objs.push(new g.Marker({ map, position: { lat: ref[0], lng: ref[1] }, icon: { path: g.SymbolPath.CIRCLE, scale: 8, fillColor: '#ff2e7e', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 }, clickable: false }));
     },
     search(q) {
       return new Promise((res, rej) => geo.geocode({ address: q }, (r, st) => st === 'OK' ? res(r.slice(0, 6).map(x => ({ name: x.formatted_address, lat: x.geometry.location.lat(), lng: x.geometry.location.lng() }))) : st === 'ZERO_RESULTS' ? res([]) : rej(new Error('Google search: ' + st + (st === 'REQUEST_DENIED' ? ' (turn on the Geocoding API for this key)' : '')))));
@@ -132,28 +180,13 @@ function googleMap() {
   };
 }
 
-// ---------- the building on the map ----------
-// The θ = 0° wind comes from the bearing set in "orient" and hits the left long wall; the long axis (length L) is at 90° to it.
-function drawBldg(fit) {
-  if (!M || S.site.lat == null) return;
-  const B = parseFloat($('B').value) || 30, Lg = parseFloat($('L').value) || 60, o = S.bearing(0) * Math.PI / 180;
-  const lat0 = S.site.lat, lng0 = S.site.lng, k = Math.cos(lat0 * Math.PI / 180);
-  const n = [Math.sin(o), Math.cos(o)], a = [Math.sin(o + Math.PI / 2), Math.cos(o + Math.PI / 2)];
-  const at = (u, v) => [lat0 + (n[1] * u + a[1] * v) / 111320, lng0 + (n[0] * u + a[0] * v) / (111320 * k)]; // u along the θ0 wind side, v along the length
-  const poly = [at(B / 2, -Lg / 2), at(B / 2, Lg / 2), at(-B / 2, Lg / 2), at(-B / 2, -Lg / 2)];
-  const off = Math.max(B, Lg) * 0.25 + 8;
-  const labels = [
-    { at: at(B / 2 + off, 0), t: 'θ 0°', c: '#ff2e7e' }, { at: at(0, Lg / 2 + off), t: 'θ 90°', c: '#ffd400' },
-    { at: at(-B / 2 - off, 0), t: 'θ 180°', c: '#00e5ff' }, { at: at(0, -Lg / 2 - off), t: 'θ 270°', c: '#7dff4d' }];
-  M.bldg(poly, [poly[0], poly[1]], labels);
-  if (fit) M.fly(lat0, lng0, Lg > 120 ? 16 : 17);
-}
+// ---------- orientation ----------
 function oriUI() { const v = Math.round(S.bearing(0)); $('lmOri').value = v; $('lmOriV').textContent = v + '° ' + S.comp(v); }
 function setOri(v) { $('orient').value = ((Math.round(v) % 360) + 360) % 360; $('orient').dispatchEvent(new Event('input', { bubbles: true })); }
 $('lmOri').addEventListener('input', () => setOri(+$('lmOri').value));
 document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setOri(S.bearing(0) + +b.dataset.rot));
-$('orient').addEventListener('input', () => { oriUI(); drawBldg(false); });
-for (const id of ['B', 'L']) $(id).addEventListener('input', () => drawBldg(false));
+$('orient').addEventListener('input', () => { oriUI(); changed(); });
+for (const id of ['B', 'L']) $(id).addEventListener('input', changed);
 
 async function start() {
   if (inSandbox) return; // keep the offline world map inside Claude
@@ -161,38 +194,41 @@ async function start() {
   const key = gkey();
   if (key) {
     try { await loadGoogle(key); M = googleMap(); }
-    catch (e) { M = null; $('lmap').innerHTML = ''; msg(esc(e.message) + '. Using the free satellite map instead. Check the key on the Start page.', true); }
+    catch (e) { M = null; $('lmap').innerHTML = ''; msg(esc(e.message) + '. Using the free satellite map instead. Check the key in Settings.', true); }
   }
   if (!M) M = leafletMap();
   $('lmWho').textContent = M.name;
-  let first = true;
-  T.onSite = (lat, lng) => {
-    if (!M) return;
-    M.setSite(lat, lng);
-    // The blue pick pin and its card follow the site, wherever the site was set from (map, coordinates, AI).
-    if (pick.lat !== lat || pick.lng !== lng) { pick.lat = lat; pick.lng = lng; pick.seq++; M.setPick(lat, lng); $('lmPick').hidden = true; msg(`Site at ${lat.toFixed(5)}, ${lng.toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}. Drag the blue pin or tap the map to move it.`); }
-    drawBldg(true); first = false;
+  // Typed coordinates, the AI finder and "Use location" place the building; they never set the site directly.
+  S.placeAt = (lat, lng) => { place(lat, lng); $('lmap').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  // A site restored from this device (or set by an older version) is an accepted building location.
+  const adopt = () => {
+    if (S.site.lat == null || bld) return;
+    let bc = null; try { bc = JSON.parse(localStorage.getItem(BCK) || 'null'); } catch (e) {}
+    bld = bc && Math.abs(bc.lat - S.site.lat) < 0.01 && Math.abs(bc.lng - S.site.lng) < 0.01 ? bc : { lat: S.site.lat, lng: S.site.lng };
+    accepted = true; draw(true); ui(); msg('Accepted location restored. Press <b>Clear building location</b> to start fresh.');
   };
-  oriUI();
-  if (S.site.lat != null) T.onSite(S.site.lat, S.site.lng);
+  T.onSite = () => { if (!committing) adopt(); };
+  oriUI(); ui(); adopt();
+  if (!bld) msg('Press <b>Locate the building</b>, then tap the map where it stands.');
   T.hooks.push(() => { if (T.state.page === 'site' && M) M.resize(); });
 }
-$('lmGo').onclick = doSearch;
-$('lmQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-$('lmUse').onclick = usePoint;
+$('lmLocate').onclick = locate;
+$('lmClear').onclick = clearLoc;
+$('lmAccept').onclick = accept;
+$('lmGo').onclick = () => { placing = true; doSearch(); };
+$('lmQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('lmGo').click(); } });
 $('lmMe').onclick = () => {
   if (!navigator.geolocation) { msg('This device cannot give its location.', true); return; }
   msg('Reading your location…');
-  navigator.geolocation.getCurrentPosition(p => { msg('Your location. Check it is the site, then press Use this point.'); setPick(p.coords.latitude, p.coords.longitude, 17); },
+  navigator.geolocation.getCurrentPosition(p => place(p.coords.latitude, p.coords.longitude),
     e => msg('Location not available: ' + esc(e.message) + '. Allow location for this site in Settings > Safari.', true), { enableHighAccuracy: true, timeout: 15000 });
 };
-// Start page: Google Maps key
+// Settings: Google Maps key
 {
   const upd = () => { const k = gkey(); $('gmKey').value = ''; $('gmKey').placeholder = k ? 'Key saved (…' + k.slice(-4) + ')' : 'AIza…'; $('gmMsg').textContent = k ? 'The Site page uses Google Maps with your key.' : 'No key saved: the Site page uses the free satellite map.'; };
   $('gmSave').onclick = () => { const k = $('gmKey').value.trim(); if (!k) return; try { localStorage.setItem(GMK, k); } catch (e) {} upd(); $('gmMsg').textContent += ' Reload the page to switch maps.'; };
   $('gmDel').onclick = () => { try { localStorage.removeItem(GMK); } catch (e) {} upd(); $('gmMsg').textContent += ' Reload the page to switch maps.'; };
   upd();
 }
-// The site may be restored after this script runs, so wait for the page to settle.
 setTimeout(start, 0);
 }

@@ -131,7 +131,7 @@ $('locUse').onclick = () => {
   const raw = $('locIn').value.trim(), p = parseLoc(raw), msg = $('locMsg');
   msg.style.color = '';
   if (p) {
-    setSite(p[0], p[1]); centerOn();
+    window.SITE.placeAt(p[0], p[1]);
     msg.innerHTML = `<b style="color:#0d7a3a">Site placed at ${p[0].toFixed(5)}, ${p[1].toFixed(5)}${site.country ? ' (' + site.country + ')' : ''}.</b> The map is centred on the pink marker.`;
     svg.classList.remove('flash'); void svg.offsetWidth; svg.classList.add('flash');
   } else if (/goo\.gl|maps\.app/.test(raw)) {
@@ -141,7 +141,7 @@ $('locUse').onclick = () => {
   } else { msg.style.color = '#c4124f'; msg.textContent = 'No coordinates found. Paste "lat, lng" (for example 35.5953, 36.1769) or a long Google Maps link containing @lat,lng.'; }
 };
 $('locIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('locUse').click(); } });
-for (const id of ['lat', 'lng']) $(id).addEventListener('change', () => { setSite(parseFloat($('lat').value), parseFloat($('lng').value)); centerOn(); });
+for (const id of ['lat', 'lng']) $(id).addEventListener('change', () => { const a = parseFloat($('lat').value), b = parseFloat($('lng').value); if (isFinite(a) && isFinite(b)) window.SITE.placeAt(a, b); });
 
 // ---------- wind speed ----------
 $('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') + '<option value="asce">ASCE 7 wind map (USA and others)</option><option value="other">Other code: insert the correct official or custom code name</option>';
@@ -282,5 +282,10 @@ orientUI();
 loadMap().then(restore);
 addEventListener('resize', () => T.state.page === 'site' && features.length && draw());
 T.hooks.push(() => { if (T.state.page === 'site' && features.length && svg.clientWidth !== drawnW) draw(); });
-window.SITE = { setCodeValue: (v, t) => { $('gust').value = r1(v); $('gtype').value = t; $('gust').dataset.touched = 1; $('vsrc').value = 'code'; calcV(); save(); }, showV, setDirCats, features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
+function clearSite() {
+  site.lat = site.lng = null; site.country = null; site.lastCountry = undefined;
+  $('lat').value = ''; $('lng').value = ''; $('country').textContent = 'not set'; $('gmap').hidden = true;
+  mark(); save(); calcV();
+}
+window.SITE = { placeAt: (a, b) => { setSite(a, b); centerOn(); }, clearSite, setCodeValue: (v, t) => { $('gust').value = r1(v); $('gtype').value = t; $('gust').dataset.touched = 1; $('vsrc').value = 'code'; calcV(); save(); }, showV, setDirCats, features: () => features, parseLoc, setSite, NA, SUG, site, draw, centerOn, terrSuggest, view, calcV, naUI, save, bearing, comp, orientUI };
 }

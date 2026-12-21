@@ -160,7 +160,7 @@ function show(r, imgText) {
     $('aiMsg').textContent = 'The AI could not locate the site. Add more detail (district, nearby road or landmark) or a screenshot.';
     if (r && r.warnings) $('aiOut').innerHTML = `<div class="aires">${esc(r.warnings)}</div>`; return;
   }
-  S.setSite(+r.lat, +r.lng); S.centerOn(6);
+  S.placeAt(+r.lat, +r.lng);
   if (r.altitude_m != null && isFinite(r.altitude_m)) { $('alt').value = Math.round(r.altitude_m); }
   const w = r.wind || {};
   if (w.value > 0) { $('na').value = S.NA[S.site.country] ? $('na').value : 'other'; if (!S.NA[S.site.country]) { $('gust').value = w.value; $('gtype').value = w.type === 'gust' ? 'gust' : 'mean'; $('gust').dataset.touched = 1; } }

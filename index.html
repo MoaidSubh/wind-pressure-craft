@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.14.1">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -124,6 +124,10 @@ body.isbusy{cursor:wait}
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .orirow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-weight:600}.orirow .btn{min-height:40px;padding:0 10px}.orirow input{flex:1;min-width:120px;min-height:32px;padding:0}.orirow b{min-width:64px}
 #lmap.lowz .blab{display:none}.blab{transform:translate(-50%,-50%);background:#06222eDD;color:#fff;border:2px solid;border-radius:8px;padding:1px 6px;font:700 12px Inter,sans-serif;white-space:nowrap;width:max-content}
+.steps3b{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.steps3b .btn{min-height:50px;font-size:16px}.btn.ok{background:#2b8a3e}.btn:disabled{opacity:.4;cursor:not-allowed}#lmLocate.on{box-shadow:0 0 0 4px #ffd400}
+.locked{position:relative;opacity:.5;pointer-events:none}.locked::after{content:"Accept the building location on the map first";position:absolute;inset:0;display:grid;place-items:center;font:700 17px Inter,sans-serif;color:#06222e;background:rgba(255,255,255,.35);border-radius:12px;text-align:center;padding:20px}
+.bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
+.settingsbox>summary{font:700 18px Inter,sans-serif;padding:12px 4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -143,34 +147,7 @@ body.isbusy{cursor:wait}
     </div>
     <p style="margin:12px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">2. Place it on the map →</a></p>
   </div>
-  <div class="hero">
-    <div>
-      <h2>Wind on a steel shed, from sketch to member loads</h2>
-      <p>Describe a clear-span pre-engineered building, see how wind flows around it, read the Eurocode pressure on every outer face, then get the line loads on its frames, end wall wind columns, purlins and girts and export them to STAAD.Pro, ETABS or Robot.</p>
-      <p style="color:var(--mute);font-size:15px">Eurocode EN 1991-1-4, recommended values without a National Annex. Prototype for checking and teaching.</p>
-      <p><a class="btn" href="#model" style="display:inline-flex;align-items:center;text-decoration:none">Open the pressures page</a></p>
-    </div>
-    <svg viewBox="0 0 520 300" role="img" aria-label="A gable building with wind streamlines lifting over the roof and a vortex behind it">
-      <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#ff6b5a"/><stop offset=".35" stop-color="#f4f7f8"/><stop offset="1" stop-color="#5d93ff"/></linearGradient></defs>
-      <g stroke="#4fe0f5" stroke-width="2" fill="none" opacity=".8">
-        <path d="M0 70 C150 70 200 60 300 66 S450 80 520 78"/><path d="M0 110 C120 110 160 96 230 92 S380 104 520 112"/>
-        <path d="M0 150 C100 150 130 150 160 132 C200 104 300 104 340 128 S460 150 520 152"/><path d="M0 200 C90 200 120 205 140 190" opacity=".7"/>
-        <path d="M400 210 a28 22 0 1 1 -10 -30" opacity=".85"/><path d="M455 232 a18 14 0 1 0 6 -22" opacity=".6"/>
-      </g>
-      <path d="M150 250 V178 L255 140 L360 178 V250 Z" fill="#9a8a75"/>
-      <path d="M150 178 L255 140 L360 178" fill="none" stroke="url(#hg)" stroke-width="9" stroke-linejoin="round"/>
-      <path d="M150 250 V178" stroke="#ff2e3e" stroke-width="9"/><path d="M360 250 V178" stroke="#8fd3ff" stroke-width="9"/>
-      <line x1="20" y1="250" x2="500" y2="250" stroke="#1d4a5c" stroke-width="3"/>
-      <g fill="#e3f4f9" font-family="Inter,sans-serif" font-size="13"><text x="78" y="226">pressure</text><text x="236" y="126">suction</text><text x="378" y="238">wake vortex</text></g>
-    </svg>
-  </div>
-  <div class="steps3">
-    <div class="card"><h3>0. Place the site</h3><p>Pick the site on the map or paste a Google Maps link. The app finds the country, offers its National Annex wind zones and works out v<sub>b,0</sub> with the altitude.</p><a href="#site">Set the site</a></div>
-    <div class="card"><h3>1. Shape the building</h3><p>Type span, length, eave height and roof pitch, or draw the frame outline with Apple Pencil and let the app read the eave and pitch from your sketch.</p><a href="#sketch">Sketch the frame</a></div>
-    <div class="card"><h3>2. Run the wind tunnel</h3><p>A live 2D flow simulation shows speed, vortex shedding at the eave and ridge, and indicative surface pressure. It explains the pattern; the numbers come from the code.</p><a href="#tunnel">Open the wind tunnel</a></div>
-    <div class="card"><h3>3. Read face pressures</h3><p>The 3D model is coloured by Eurocode zones A to J, with q<sub>p</sub>, every calculation step and net pressure for both internal pressure cases.</p><a href="#model">See the 3D zones</a></div>
-    <div class="card"><h3>4. Get member loads</h3><p>Set bay, end bay, end wall column, purlin and girt spacing. Pick a frame, wind column, purlin or girt to see it on plan with its tributary strip, line loads, reactions and moment.</p><a href="#loads">Open member loads</a></div>
-  </div>
+  <details class="limits settingsbox" style="max-width:1264px;margin:0 auto 20px"><summary>Settings: AI key, map key, version and limits</summary>
   <div class="limits card grp g-ai" id="aiSet" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">AI activation</h2>
     <div class="activeai" id="activeAI" role="status"></div>
@@ -193,6 +170,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.15.0: new site steps. Start page holds only the building dimensions (settings are folded below). On the Site map: 1. Locate the building (tap the map, search, coordinates or AI), turn it, then 2. Accept location; Clear building location starts afresh. The coordinates are those of the building's north-west outside corner. Wind speed and terrain open after Accept.</li>
       <li>v0.14.1: fix: when the site is set from coordinates or the AI, the map now moves there with the building and the blue pin; the direction labels hide when zoomed out.</li>
       <li>v0.14.0: the Start page begins with your building (width, length, eave height, roof slope), kept on this device. On the Site map the building is drawn to scale on the pin, with the θ = 0° wall in pink and the four wind directions labelled; turn it with the orientation buttons or slider, and the wind directions and terrain sectors follow.</li>
       <li>v0.13.9: for any country without a built-in code (Russia, for example), the app offers <b>Find the wind code of the country with AI</b>: the AI finds the official national wind code, reads the site's region or city and fills in the value with sources. Codes that give a wind pressure are turned into a speed.</li>
@@ -233,6 +211,7 @@ body.isbusy{cursor:wait}
       <li>Export writes the selected member with centrelines set inside the cladding skin. STAAD.Pro and ETABS read the .std file; the Robot .str file is a first version.</li>
     </ul>
   </div>
+  </details>
 </section>
 
 <section class="page" id="pg-site">
@@ -241,13 +220,14 @@ body.isbusy{cursor:wait}
     <div class="card grp g-site" style="padding:10px">
       <h2 class="gt">Site map</h2>
       <div id="lmWrap" hidden>
+        <div class="steps3b"><button type="button" class="btn" id="lmLocate">1. Locate the building</button><button type="button" class="btn" id="lmClear" disabled>Clear building location</button><button type="button" class="btn ok" id="lmAccept" disabled>2. Accept location</button></div>
         <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
         <div id="lmRes"></div>
         <div id="lmap"></div>
         <div class="orirow"><span>Building orientation</span><button type="button" class="btn" data-rot="-15">⟲ 15°</button><button type="button" class="btn" data-rot="-5">⟲ 5°</button><input id="lmOri" type="range" min="0" max="359" step="1" aria-label="Bearing the θ = 0° wind comes from"><button type="button" class="btn" data-rot="5">5° ⟳</button><button type="button" class="btn" data-rot="15">15° ⟳</button><b id="lmOriV"></b></div>
-        <p class="note" style="margin:2px 0 0">The building (purple) sits on the site pin, to scale. The pink wall is the left long wall, hit by the θ = 0° wind. Turn it until it matches the real building.</p>
-        <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" id="lmUse" disabled>Use this point</button><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
-        <p class="note" id="lmMsg" role="status">Search for the place or tap the map. Drag the blue pin to adjust, then press <b>Use this point</b> to fill in the coordinates, altitude and country.</p>
+        <p class="note" id="lmMsg" role="status" style="font-size:15px"></p>
+        <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><p class="note" style="margin:4px 0 0" data-keep="1">The coordinates are always those of the building's reference corner (pink dot): the north-west outside corner, that is, looking east, the nearest corner on the left, where the outside face of the width meets the outside face of the length.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
+        <p class="note">The building is drawn to scale (purple). The pink wall is the left long wall, hit by the θ = 0° wind. Turn it with the orientation buttons until it matches the real building, then accept the location. Wind speed and terrain open after that.</p>
         <p class="note" style="margin:0">Map: <span id="lmWho"></span>. Altitude comes from the map service's terrain model (about ±5 to 10 m): check it against a survey for final design.</p>
       </div>
       <div id="svgWrap">
@@ -263,7 +243,7 @@ body.isbusy{cursor:wait}
       <p class="note">This is the offline map used inside Claude, where the sandbox blocks map services. Open the app from its own web address for the satellite map with search. Here, tap the map for an approximate site, or paste coordinates from Google Maps for the exact point.</p>
       </div>
     </div>
-      <div class="card grp g-terr" id="terrCard" style="margin-top:12px">
+      <div class="card grp g-terr needsite" id="terrCard" style="margin-top:12px">
         <h2 class="gt">Terrain per wind direction</h2>
         <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: Gemini (your key, Start page) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
         <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
@@ -309,7 +289,7 @@ body.isbusy{cursor:wait}
         <p style="margin:10px 0 0">Country: <b id="country">not set</b></p>
         <label style="margin-top:8px">Site altitude above sea level (m)<input id="alt" type="number" step="1" min="0" value="0"></label>
       </form>
-      <form class="card grp g-wind" id="wform" autocomplete="off" style="margin-top:12px">
+      <form class="card grp g-wind needsite" id="wform" autocomplete="off" style="margin-top:12px">
         <h2 class="gt">Wind speed</h2>
         <div class="urow"><span>Units</span><div class="useg" role="group" aria-label="Units"><button type="button" data-u="ms" aria-pressed="true">m/s</button><button type="button" data-u="kmh" aria-pressed="false">km/h</button></div></div>
         <p class="wstep" style="margin-top:8px">Get the values, then tick the one to use.</p>
@@ -524,22 +504,22 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.14.1"></script>
-<script src="lbm.js?v=0.14.1"></script>
-<script src="app.js?v=0.14.1"></script>
-<script src="loads.js?v=0.14.1"></script>
-<script src="export.js?v=0.14.1"></script>
+<script src="engine.js?v=0.15.0"></script>
+<script src="lbm.js?v=0.15.0"></script>
+<script src="app.js?v=0.15.0"></script>
+<script src="loads.js?v=0.15.0"></script>
+<script src="export.js?v=0.15.0"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.14.1"></script>
-<script src="ai.js?v=0.14.1"></script>
+<script src="site.js?v=0.15.0"></script>
+<script src="ai.js?v=0.15.0"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.14.1"></script>
-<script src="era5.js?v=0.14.1"></script>
-<script src="terrai.js?v=0.14.1"></script>
-<script src="codeai.js?v=0.14.1"></script>
-<script src="ui.js?v=0.14.1"></script>
+<script src="livemap.js?v=0.15.0"></script>
+<script src="era5.js?v=0.15.0"></script>
+<script src="terrai.js?v=0.15.0"></script>
+<script src="codeai.js?v=0.15.0"></script>
+<script src="ui.js?v=0.15.0"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
