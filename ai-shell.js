@@ -57,7 +57,7 @@
   const CFG = {
     appName: "PEB - Wind tunnel", version: "", subtitle: "", author: "", authorEmail: "",
     infoText: "", aboutText: "", guideText: "", storagePrefix: "pebwt.", remindRegistration: true,
-    legacyGeminiKey: null, onExit: null, onChange: null, mount: null,
+    legacyGeminiKey: null, onExit: null, onChange: null, mount: null, menuExtras: [],
   };
   const K = () => CFG.storagePrefix + "ai";
   const R = () => CFG.storagePrefix + "registration";
@@ -367,6 +367,9 @@
     m.append(el("div", { class: "sep" }), el("div", { class: "label", text: "Free – lower performance (students):" }));
     ORDER_FREE.forEach((p) => m.append(item("   " + PROVIDERS[p].menu, () => keyWindow(p))));
     m.append(el("div", { class: "sep" }), item("Which AI connection? (guide)…", () => textWindow("AI connections – which one?", CONNECTIONS_GUIDE)));
+    // App-specific items (init option menuExtras: [{ label, onClick }]) go last, below their own line.
+    const extras = Array.isArray(CFG.menuExtras) ? CFG.menuExtras : [];
+    if (extras.length) { m.append(el("div", { class: "sep" })); extras.forEach((x) => m.append(item(x.label, x.onClick))); }
     document.body.append(m);
     const r = anchor.getBoundingClientRect();
     m.style.top = Math.min(r.bottom + 6, window.innerHeight - m.offsetHeight - 8) + "px";
@@ -548,5 +551,6 @@ The university may set a budget on the key; when it is used up the provider answ
     activeProvider: () => loadAI().use, activeModel: () => publicState().model, isRegistered,
     openActivate: (anchor) => openMenu(anchor || document.querySelector(".shell-btn")),
     openKeyWindow: keyWindow, openRegistration: () => registration(false), message, textWindow,
+    window: dialog, button: btn,
   };
 })();

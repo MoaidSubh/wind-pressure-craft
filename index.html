@@ -12,10 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="ai-shell.css?v=1.0.0">
+<link rel="stylesheet" href="ai-shell.css?v=1.1.0">
 <title>Wind_Action_Steel_Build_I</title>
 <meta name="claude:search" content="Wind_Action_Steel_Build_I: an iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.0.0">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.1.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -136,8 +136,12 @@ body.isbusy{cursor:wait}
 .steps3b{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.steps3b .btn{min-height:50px;font-size:16px}.btn.ok{background:#2b8a3e}.btn:disabled{opacity:.4;cursor:not-allowed}#lmLocate.on{box-shadow:0 0 0 4px #ffd400}
 .locked{position:relative;opacity:.5;pointer-events:none}.locked::after{content:"Accept the building location on the map first";position:absolute;inset:0;display:grid;place-items:center;font:700 17px Inter,sans-serif;color:#06222e;background:rgba(255,255,255,.35);border-radius:12px;text-align:center;padding:20px}
 .bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
-.settingsbox>summary{font:700 18px Inter,sans-serif;padding:12px 4px;cursor:pointer}
 .orirow .inl{flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.orirow .inl input{width:86px;min-height:40px;flex:none;padding:0 8px}.orirow select{width:auto;min-height:40px}#lmMove.on{background:#7048e8}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.hgrid .card{margin:0}
+.geo5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.geo5 figure{margin:0}.geo5 .g3{grid-column:1/-1}
+.geo5 canvas{background:#06222e;border-radius:12px}#gv3d{height:min(52vh,520px)}.gv2{aspect-ratio:16/10;height:auto}
+.geo5 figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+@media (max-width:640px){.geo5{grid-template-columns:1fr}}
 .shell-logo{height:36px;width:auto;flex:none}
 #shell{position:sticky;top:0;z-index:900}
 .shell-dialog .check{flex-direction:row;font-size:15px}
@@ -160,66 +164,42 @@ body.isbusy{cursor:wait}
       <label>Eave height (m)<input id="sHe" type="number" step="0.1" min="2" max="30"></label>
       <label>Roof slope (°)<input id="sAl" type="number" step="0.1" min="1" max="45"></label>
     </div>
-    <p style="margin:12px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">2. Place it on the map →</a></p>
   </div>
-  <details class="limits settingsbox" style="max-width:1264px;margin:0 auto 20px"><summary>Settings: map key, version and limits</summary>
-  <div class="limits card grp g-site" style="max-width:1264px;margin:0 auto 14px">
-    <h2 class="gt">Map on the Site page</h2>
-    <p>With no key, the Site page uses a free satellite map (Esri imagery, OpenStreetMap search, Copernicus altitude). To use <b>Google Maps</b> instead, paste a Google Maps API key with <b>Maps JavaScript API</b>, <b>Geocoding API</b> and <b>Elevation API</b> turned on (<a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>). Limit the key to this app's web address.</p>
-    <div class="grid" style="max-width:720px"><label>Google Maps API key<input id="gmKey" type="password" autocomplete="off" placeholder="AIza…"></label></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="gmSave">Save key</button><button type="button" class="btn ghost" id="gmDel">Remove key</button></div>
-    <p class="note" id="gmMsg" role="status" style="font-size:15px"></p>
+  <div class="limits hgrid" style="max-width:1264px;margin:0 auto 14px">
+  <form class="card grp g-loads" id="hform" autocomplete="off">
+    <h2 class="gt">2. Structure layout</h2>
+    <div class="grid">
+      <label>Bay spacing (m)<input id="h-s" data-src="s" type="number" step="0.5" min="3" max="15"></label>
+      <label>End bay (m)<input id="h-eb" data-src="eb" type="number" step="0.5" min="0" max="15"></label>
+      <label>End wall column spacing (m)<input id="h-cw" data-src="cw" type="number" step="0.5" min="2" max="15"></label>
+      <label>Purlin spacing (m)<input id="h-pp" data-src="pp" type="number" step="0.1" min="0.5" max="3"></label>
+      <label>Girt spacing (m)<input id="h-gg" data-src="gg" type="number" step="0.1" min="0.5" max="3"></label>
+    </div>
+    <p class="note" id="hBayNote" role="status"></p>
+  </form>
+  <form class="card grp g-exp" id="hxform" autocomplete="off">
+    <h2 class="gt">3. Member depths</h2>
+    <div class="grid">
+      <label>Girt depth (mm)<input id="h-gd" data-src="gd" type="number" step="10" min="0"></label>
+      <label>Purlin depth (mm)<input id="h-pd" data-src="pd" type="number" step="10" min="0"></label>
+      <label>Column depth (mm)<input id="h-cd" data-src="cd" type="number" step="10" min="0"></label>
+      <label>Rafter depth (mm)<input id="h-rd" data-src="rd" type="number" step="10" min="0"></label>
+      <label>Wind column depth (mm)<input id="h-wd" data-src="wd" type="number" step="10" min="0"></label>
+      <label>Column base<select id="h-base" data-src="base"><option value="pinned">Pinned</option><option value="fixed">Fixed</option></select></label>
+    </div>
+  </form>
   </div>
-  <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
-    <h2 class="gt">Version <span class="appver"></span></h2>
-    <ul>
-      <li>v1.0.0: the app is now <b>Wind_Action_Steel_Build_I</b>. New top bar on every page with your logo, the AI circle, Activate (five AI connections: Anthropic, OpenAI, Gemini free, Ollama, Claude for Education), Free registration, Info, About and Exit. All AI steps (site finder, terrain from satellite image, code value search) use the connection chosen in Activate; a Gemini key saved before is taken over. Exports record which AI was used. The app can be added to the Home Screen with its own icon.</li>
-      <li>v0.15.4: removed the extra J and H arrows near the ridge (empty zone slivers at the ridge line were getting their own arrow).</li>
-      <li>v0.15.3: roof arrows spread along the roof instead of sitting on one line; the wind arrow is half as long and much thicker.</li>
-      <li>v0.15.2: clearer pressure arrows on the 3D view: bigger outlined heads, every zone keeps its arrow when you zoom or turn the view, and each value sits on a dark tag. Roof case buttons renamed "Roof uplift (max suction)" and "Roof downward (max pressure)", with a green i that explains them.</li>
-      <li>v0.15.1: move the building without turning it: Move building (drag the purple dot), N / S / W / E step buttons with a step in m, cm or mm, and editable East / North offsets; the rotation angle can be typed. Coordinates show more decimals for cm and mm.</li>
-      <li>v0.15.0: new site steps. Start page holds only the building dimensions (settings are folded below). On the Site map: 1. Locate the building (tap the map, search, coordinates or AI), turn it, then 2. Accept location; Clear building location starts afresh. The coordinates are those of the building's north-west outside corner. Wind speed and terrain open after Accept.</li>
-      <li>v0.14.1: fix: when the site is set from coordinates or the AI, the map now moves there with the building and the blue pin; the direction labels hide when zoomed out.</li>
-      <li>v0.14.0: the Start page begins with your building (width, length, eave height, roof slope), kept on this device. On the Site map the building is drawn to scale on the pin, with the θ = 0° wall in pink and the four wind directions labelled; turn it with the orientation buttons or slider, and the wind directions and terrain sectors follow.</li>
-      <li>v0.13.9: for any country without a built-in code (Russia, for example), the app offers <b>Find the wind code of the country with AI</b>: the AI finds the official national wind code, reads the site's region or city and fills in the value with sources. Codes that give a wind pressure are turned into a speed.</li>
-      <li>v0.13.8: the code list option now reads "Other code: insert the correct official or custom code name".</li>
-      <li>v0.13.7: the app now always loads its newest version when opened with internet (no more old copies from Safari's cache); it still opens offline from the saved copy.</li>
-      <li>v0.13.6: Find the value with AI: type the code name and the AI (Gemini with web search) looks up the basic wind speed for the site in that code, fills it in with its type and sources, or says that no relevant value was found.</li>
-      <li>v0.13.5: updates now reach the iPad straight away: the app checks for a newer version when it opens and shows a Reload button.</li>
-      <li>v0.13.4: two more choices in the code list: ASCE 7 wind map (type V in mph, m/s or km/h, choose the risk category; the app converts the 3-second gust to the EN 50-year 10-minute mean and shows the working) and Other code, where you type the exact code name and its value. The code name is shown with the result.</li>
-      <li>v0.13.3: Units button at the top of Wind speed (m/s or km/h). The code box no longer shows VERIFY and Use it: for countries without a built-in code value the box starts with an estimate and one short note says to replace it with the code value.</li>
-      <li>v0.13.2: Wind speed card shows three values one under the other, each in its own box: 1. weather record (Compute button first), 2. code of the country, 3. custom value. Tick the one to use; the design value and Apply are at the bottom.</li>
-      <li>v0.13.1: simpler Wind speed card in 3 steps: choose the source (code or weather record), set it, then apply; the design value is shown large at the top. Altitude moved to Site location, default terrain to the Terrain card. All command buttons red, info buttons green.</li>
-      <li>v0.13.0: easier to use: each group of functions has its own frame colour and a big coloured title; explanations open in a pop-up from the ⓘ button; an hourglass shows while the app is working; the AI card shows which AI is active, and the selector always matches it.</li>
-      <li>v0.12.1: terrain per wind direction now goes straight to the Pressures and Member loads pages; the Pressures terrain box shows and changes the category for the selected wind direction. The old coastline note no longer contradicts the AI result.</li>
-      <li>v0.12.0: AI terrain from satellite image: the app loads the satellite photo within 5 km of the site, draws the four upwind sectors, and Gemini suggests the terrain category for each wind direction with what it sees. You check the image and change any direction.</li>
-      <li>v0.11.0: wind speed on the Site page shown two ways side by side: the code value, and the site's 50-year wind worked out from its ERA5 weather record since 1940 (Gumbel fit, hourly wind and gust routes, 90% range, full working). Choose which one goes to the building; the app warns when the code value is below the record.</li>
-      <li>v0.10.0: live satellite map on the Site page when the app runs from its own web address: search a place, tap or drag the pin, My location, and <b>Use this point</b> fills in the coordinates, altitude and country. Optional Google Maps with your own key (Start page).</li>
-      <li>v0.9.1: AI site finder fix: reads the answer even when it comes wrapped in text or citations, asks the AI again to tidy it into data if needed, and shows the raw answer when it still fails.</li>
-      <li>v0.9.0: AI activation on the Start page: enter a Google Gemini API key (kept on this device), Activate and test it, and choose Claude or Gemini for the site finder.</li>
-      <li>v0.8.0: AI site finder on the Site page: type a place name (any language) or add a Google Maps screenshot; the built-in Claude AI searches the web and fills coordinates, altitude, terrain per direction and the local code wind speed, with sources (flagged VERIFY).</li>
-      <li>v0.7.0: Use location now centres the map on the site and confirms it; clear steps for Google Maps short links; coordinates found anywhere in pasted text; suggested wind speed (flagged VERIFY) for Syria, Lebanon, Jordan, Iraq, Turkey, Egypt, Gulf states; terrain per direction in its own card with building orientation and a Suggest button (open sea upwind check).</li>
-      <li>v0.6.0: version number shown in the app; terrain category set per wind direction on the Site page and used in every wind case and export.</li>
-      <li>v0.5.0: Site page with map, Google Maps link reader, National Annex wind zones and altitude.</li>
-      <li>v0.4.0: export to STAAD.Pro, ETABS and Robot; centrelines set inside the cladding skin.</li>
-      <li>v0.3.0: four wind directions, face arrows on the 3D model, all wind cases table.</li>
-      <li>v0.2.0: Start, Pressures and Member loads pages; frames, wind columns, purlins and girts.</li>
-      <li>v0.1.0: first prototype with 3D zones, 2D wind tunnel and sketch reader.</li>
-    </ul>
-    <p class="note">Planned for the native app, not in this web version: automatic terrain from land-cover data, altitude from an elevation model and a suggested v<sub>b,0</sub> from ERA5 wind history. The web version cannot reach those data services.</p>
+  <div class="limits card grp g-bldg" id="geoCard" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">4. Building geometry</h2>
+    <div class="geo5">
+      <figure class="g3"><canvas id="gv3d" aria-label="3D view of the building frame, purlins, girts and wind columns"></canvas><figcaption>3D view: drag to turn, pinch to zoom</figcaption></figure>
+      <figure><canvas id="gvPlan" class="gv2" aria-label="Roof plan"></canvas><figcaption>Roof plan: frames and purlins</figcaption></figure>
+      <figure><canvas id="gvSide" class="gv2" aria-label="Long wall elevation"></canvas><figcaption>Long wall: columns and girts</figcaption></figure>
+      <figure><canvas id="gvEnd" class="gv2" aria-label="End wall elevation"></canvas><figcaption>End wall: wind columns and girts</figcaption></figure>
+      <figure><canvas id="gvFrame" class="gv2" aria-label="Frame section with member depths"></canvas><figcaption>Frame: member depths and centrelines</figcaption></figure>
+    </div>
+    <p style="margin:14px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">5. Place it on the map →</a></p>
   </div>
-  <div class="limits card" style="max-width:1264px;margin:0 auto 24px">
-    <h3 style="font-size:18px">What this version covers</h3>
-    <ul>
-      <li>Symmetric gable (duopitch) roofs, pitch under 5° treated as a flat roof (Table 7.2), wind from four directions: 0° on the left long wall, 90° on the front gable, 180° on the right long wall and 270° on the back gable. Member loads list all 16 combinations of direction, roof case and c<sub>pi</sub>.</li>
-      <li>c<sub>pe,10</sub> values for frames and large areas. Cladding and fixings need c<sub>pe,1</sub>, which is not included yet.</li>
-      <li>Reference height h is the ridge height for every face, which is slightly conservative for walls.</li>
-      <li>Internal pressure c<sub>pi</sub> +0.2 or −0.3. Dominant openings are not modelled yet.</li>
-      <li>Purlins, girts and wind columns are treated as simply supported single spans.</li>
-      <li>Export writes the selected member with centrelines set inside the cladding skin. STAAD.Pro and ETABS read the .std file; the Robot .str file is a first version.</li>
-    </ul>
-  </div>
-  </details>
 </section>
 
 <section class="page" id="pg-site">
@@ -516,24 +496,25 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="ai-shell.js?v=1.0.0"></script>
-<script src="shell-init.js?v=1.0.0"></script>
-<script src="engine.js?v=1.0.0"></script>
-<script src="lbm.js?v=1.0.0"></script>
-<script src="app.js?v=1.0.0"></script>
-<script src="loads.js?v=1.0.0"></script>
-<script src="export.js?v=1.0.0"></script>
+<script src="ai-shell.js?v=1.1.0"></script>
+<script src="shell-init.js?v=1.1.0"></script>
+<script src="engine.js?v=1.1.0"></script>
+<script src="lbm.js?v=1.1.0"></script>
+<script src="app.js?v=1.1.0"></script>
+<script src="loads.js?v=1.1.0"></script>
+<script src="export.js?v=1.1.0"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=1.0.0"></script>
-<script src="ai.js?v=1.0.0"></script>
+<script src="site.js?v=1.1.0"></script>
+<script src="ai.js?v=1.1.0"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=1.0.0"></script>
-<script src="era5.js?v=1.0.0"></script>
-<script src="terrai.js?v=1.0.0"></script>
-<script src="codeai.js?v=1.0.0"></script>
-<script src="ui.js?v=1.0.0"></script>
+<script src="livemap.js?v=1.1.0"></script>
+<script src="era5.js?v=1.1.0"></script>
+<script src="terrai.js?v=1.1.0"></script>
+<script src="codeai.js?v=1.1.0"></script>
+<script src="geom.js?v=1.1.0"></script>
+<script src="ui.js?v=1.1.0"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
 <p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>

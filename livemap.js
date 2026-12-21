@@ -249,12 +249,5 @@ $('lmMe').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => place(p.coords.latitude, p.coords.longitude),
     e => msg('Location not available: ' + esc(e.message) + '. Allow location for this site in Settings > Safari.', true), { enableHighAccuracy: true, timeout: 15000 });
 };
-// Settings: Google Maps key
-{
-  const upd = () => { const k = gkey(); $('gmKey').value = ''; $('gmKey').placeholder = k ? 'Key saved (…' + k.slice(-4) + ')' : 'AIza…'; $('gmMsg').textContent = k ? 'The Site page uses Google Maps with your key.' : 'No key saved: the Site page uses the free satellite map.'; };
-  $('gmSave').onclick = () => { const k = $('gmKey').value.trim(); if (!k) return; try { localStorage.setItem(GMK, k); } catch (e) {} upd(); $('gmMsg').textContent += ' Reload the page to switch maps.'; };
-  $('gmDel').onclick = () => { try { localStorage.removeItem(GMK); } catch (e) {} upd(); $('gmMsg').textContent += ' Reload the page to switch maps.'; };
-  upd();
-}
 setTimeout(start, 0);
 }

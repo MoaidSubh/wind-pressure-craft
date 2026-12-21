@@ -8,7 +8,7 @@ What the app does
 Wind loads on a clear-span pre-engineered steel building (PEB) with a gable roof, to Eurocode EN 1991-1-4. The pressures are always calculated to Eurocode; the basic wind speed can come from a weather record, from any country's code, or from your own value.
 
 How to use it
-1. Start: type the building width (span), length, eave height and roof slope.
+1. Start: type the building width (span), length, eave height and roof slope, then the structure layout (bays, end wall columns, purlins, girts) and the member depths. The 3D view and four drawings show the geometry at once.
 2. Site: press Locate the building and tap the map (or search, type coordinates, use your location or the AI). Turn and move the building until it sits right, then press Accept location.
 3. Wind speed: tick one of three – the weather record (ERA5, press Compute), the code of the country, or a custom value.
 4. Terrain: set the terrain category for each wind direction, by hand or with "AI terrain from satellite image".
@@ -17,6 +17,17 @@ How to use it
 
 AI
 AI is only used to help find site data (place, terrain, code wind value). Choose the AI in the menu Activate. Without AI the whole app still works: you type these values yourself.
+
+Google Maps
+Optional: Activate › Google Maps key. Without it the Site page uses a free satellite map.
+
+What this version covers
+- Symmetric gable (duopitch) roofs; a pitch under 5° is treated as a flat roof (Table 7.2). Wind from four directions: 0° on the left long wall, 90° on the front gable, 180° on the right long wall, 270° on the back gable.
+- cpe,10 values for frames and large areas. Cladding and fixings need cpe,1, which is not included yet.
+- The reference height is the ridge height for every face, which is slightly conservative for walls.
+- Internal pressure cpi +0.2 or −0.3. Dominant openings are not modelled yet.
+- Purlins, girts and wind columns are treated as simply supported single spans.
+- Export writes the selected member with centrelines set inside the cladding skin. STAAD.Pro and ETABS read the .std file; the Robot .str file is a first version.
 
 Always check the results before design. AI answers can be wrong.`;
   const ABOUT = `ABOUT
@@ -30,6 +41,48 @@ Web: https://moaidsubh.github.io/wind-pressure-craft/`;
   // The Gemini key the app saved before the shell existed (localStorage 'wt-gemini', JSON {key, model}).
   let old = {};
   try { old = JSON.parse(localStorage.getItem('wt-gemini') || 'null') || {}; } catch (e) { old = {}; }
+
+
+  // Google Maps key (map on the Site page). Kept in this browser only ('wt-gmaps'), like the AI keys.
+  const GMK = 'wt-gmaps';
+  const gget = () => { try { return localStorage.getItem(GMK) || ''; } catch (e) { return ''; } };
+  function mapsWindow() {
+    const mk = (tag, props, kids) => { const e = Object.assign(document.createElement(tag), props || {}); (kids || []).forEach(k => e.append(k)); return e; };
+    const status = mk('div', { className: 'status' });
+    const show = () => { const k = gget(); status.textContent = k ? `Google Maps key saved on this device (…${k.slice(-4)}). The Site page uses Google Maps.` : 'No key saved: the Site page uses the free satellite map (Esri imagery, OpenStreetMap search).'; };
+    const input = mk('input', { type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, placeholder: 'Paste your Google Maps key here' });
+    const paste = AIShell.button('Paste', async () => { try { input.value = (await navigator.clipboard.readText()).trim(); } catch (e) { AIShell.message('Paste', 'The browser did not allow reading the clipboard. Tap and hold in the box, then choose Paste.', 'warn'); } }, 'light');
+    const showC = mk('input', { type: 'checkbox' }); showC.onchange = () => { input.type = showC.checked ? 'text' : 'password'; };
+    const link = mk('a', { href: 'https://console.cloud.google.com/google/maps-apis/credentials', target: '_blank', rel: 'noopener', textContent: 'Google Cloud Console' });
+    show();
+    AIShell.window('Google Maps key', [
+      mk('p', { textContent: 'Optional. Without a key the Site page uses a free satellite map. With your own Google Maps key it uses Google Maps. The key needs Maps JavaScript API, Geocoding API and Elevation API turned on. Limit it to this app\'s web address.' }),
+      mk('p', {}, ['Get it here: ', link]),
+      status,
+      mk('label', { textContent: 'Key' }),
+      mk('div', { className: 'row' }, [input, paste]),
+      mk('label', { className: 'check' }, [showC, 'Show characters'])
+    ], [
+      ['Save', async () => {
+        const k = input.value.trim();
+        if (!k) { AIShell.message('Google Maps key', 'The box is empty. Paste your key first.', 'warn'); return true; }
+        if (/^sk-/.test(k)) { AIShell.message('Google Maps key', 'This is an OpenAI or Anthropic key. A Google Maps key comes from the Google Cloud Console (it normally starts with AIza).', 'warn'); return true; }
+        if (k.length < 30) { AIShell.message('Google Maps key', 'The key looks too short. Copy the whole key.', 'warn'); return true; }
+        try { localStorage.setItem(GMK, k); } catch (e) { /* ignore */ }
+        input.value = ''; show();
+        AIShell.message('Google Maps key', 'Saved on this device. Reload the app to switch the Site page to Google Maps.', 'ok');
+        return true;
+      }, 'orange'],
+      ['Remove', async () => {
+        if (!gget()) { AIShell.message('Remove', 'No Google Maps key is saved.', 'warn'); return true; }
+        try { localStorage.removeItem(GMK); } catch (e) { /* ignore */ }
+        show(); AIShell.message('Remove', 'Removed. Reload the app to switch the Site page back to the free map.', 'ok');
+        return true;
+      }, 'muted'],
+      ['Reload now', () => { location.reload(); return true; }, 'light'],
+      ['|'], ['Done', null, 'dark']
+    ]);
+  }
 
   function start() {
     const ver = (window.WT && WT.version) || '';
@@ -46,7 +99,8 @@ Web: https://moaidsubh.github.io/wind-pressure-craft/`;
       remindRegistration: true,
       legacyGeminiKey: () => old.key || '',
       legacyGeminiModel: old.model || 'gemini-2.5-flash',
-      onExit: null
+      onExit: null,
+      menuExtras: [{ label: 'Google Maps key (map on the Site page)…', onClick: mapsWindow }]
     });
     // One-time handover done: drop the old copy so a key removed in Activate does not come back.
     if (old.key) try { localStorage.removeItem('wt-gemini'); } catch (e) { /* ignore */ }
