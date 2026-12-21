@@ -25,6 +25,7 @@ async function checkVersion() {
     }
   } catch (e) {}
 }
+if (!window.claude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!window.claude) { checkVersion(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); }); }
 
 // ---------- explanations in pop-up windows ----------
