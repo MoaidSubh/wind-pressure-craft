@@ -178,6 +178,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.4: two more choices in the code list: ASCE 7 wind map (type V in mph, m/s or km/h, choose the risk category; the app converts the 3-second gust to the EN 50-year 10-minute mean and shows the working) and Other code, where you type the exact code name and its value. The code name is shown with the result.</li>
       <li>v0.13.3: Units button at the top of Wind speed (m/s or km/h). The code box no longer shows VERIFY and Use it: for countries without a built-in code value the box starts with an estimate and one short note says to replace it with the code value.</li>
       <li>v0.13.2: Wind speed card shows three values one under the other, each in its own box: 1. weather record (Compute button first), 2. code of the country, 3. custom value. Tick the one to use; the design value and Apply are at the bottom.</li>
       <li>v0.13.1: simpler Wind speed card in 3 steps: choose the source (code or weather record), set it, then apply; the design value is shown large at the top. Altitude moved to Site location, default terrain to the Terrain card. All command buttons red, info buttons green.</li>
@@ -301,7 +302,16 @@ body.isbusy{cursor:wait}
           <label>Code (National Annex)<select id="na"></select></label>
           <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
           <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (<span class="uName">m/s</span>)</span><input id="vmap" type="number" step="0.1"></label>
+          <div id="asceRow" style="margin-top:8px" hidden>
+            <div class="grid">
+              <label><span>V from the ASCE 7 map</span><input id="asV" type="number" step="1" placeholder="e.g. 115"></label>
+              <label><span>Unit of V</span><select id="asU"><option value="mph">mph</option><option value="ms">m/s</option><option value="kmh">km/h</option></select></label>
+            </div>
+            <label style="margin-top:8px">Risk category (map used)<select id="asR"><option value="300">I (300-year map)</option><option value="700" selected>II (700-year map)</option><option value="1700">III (1700-year map)</option><option value="3000">IV (3000-year map)</option></select></label>
+            <p class="note" style="margin:6px 0 0"><a id="asLink" href="https://ascehazardtool.org/" target="_blank" rel="noopener">Open the ASCE Hazard Tool</a> to read V for the site. The app turns the 3-second gust into the 10-minute mean and brings it to the 50-year return period of EN 1991-1-4.</p>
+          </div>
           <div id="otherRow" style="margin-top:8px">
+            <label style="margin-bottom:8px">Code name<input id="cname" placeholder="e.g. Syrian Arab Code 2013, loads appendix, Table 6"></label>
             <div class="note" id="sugBox" style="margin:0 0 8px" hidden></div>
             <div class="grid">
               <label><span>Value in the code (<span class="uName">m/s</span>)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
