@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '0.15.1';
+const APP_VERSION = '0.15.2';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
@@ -115,40 +115,56 @@ function draw3D() {
     const a = proj(base), b = proj([base[0] + wd[0] * size * 0.25, base[1] + wd[1] * size * 0.25, z]);
     g3.beginPath(); g3.moveTo(a[0], a[1]); g3.lineTo(b[0], b[1]); g3.stroke();
   }
+  // pressure arrows push into the face, suction arrows pull away from it.
+  // Every zone gets an arrow; arrows on faces turned away are drawn first so the building hides them naturally.
+  const facing = p => { const c = p.poly[0]; return (cam[0] - c[0]) * p.n[0] + (cam[1] - c[1]) * p.n[1] + (cam[2] - c[2]) * p.n[2] > 0; };
+  const arrow = (p, alpha) => {
+    const wv = R.net(p.zone, P.cpi), c3d = [0, 1, 2].map(j => p.poly.reduce((s, q) => s + q[j], 0) / p.poly.length);
+    const len = (0.35 + 0.65 * Math.min(1, Math.abs(wv) / scaleKPa)) * size * 0.16;
+    const c2 = proj(c3d), o2 = proj([c3d[0] + p.n[0] * len, c3d[1] + p.n[1] * len, c3d[2] + p.n[2] * len]);
+    // keep a readable length on screen even when the face is seen straight on or the view is zoomed out
+    let dx = o2[0] - c2[0], dy = o2[1] - c2[1], L = Math.hypot(dx, dy); const MIN = 34;
+    if (L < MIN) { if (L > 0.5) { dx *= MIN / L; dy *= MIN / L; } else { dx = 0; dy = -MIN; } L = MIN; }
+    const out = [c2[0] + dx, c2[1] + dy];
+    const [s0, e0] = wv >= 0 ? [out, c2] : [c2, out];
+    const col = wv >= 0 ? '#ff2e3e' : '#2f6bff', an = Math.atan2(e0[1] - s0[1], e0[0] - s0[0]);
+    const H = Math.min(20, Math.max(13, L * 0.45)), W = H * 0.62, bx = e0[0] - H * Math.cos(an), by = e0[1] - H * Math.sin(an);
+    g3.save(); g3.globalAlpha = alpha; g3.lineCap = 'round'; g3.lineJoin = 'round';
+    g3.strokeStyle = '#06222e'; g3.lineWidth = 7; g3.beginPath(); g3.moveTo(s0[0], s0[1]); g3.lineTo(bx, by); g3.stroke();
+    g3.strokeStyle = col; g3.lineWidth = 3.5; g3.beginPath(); g3.moveTo(s0[0], s0[1]); g3.lineTo(bx, by); g3.stroke();
+    g3.beginPath(); g3.moveTo(e0[0], e0[1]);
+    g3.lineTo(bx + W * Math.sin(an), by - W * Math.cos(an)); g3.lineTo(bx - W * Math.sin(an), by + W * Math.cos(an)); g3.closePath();
+    g3.fillStyle = col; g3.strokeStyle = '#ffffff'; g3.lineWidth = 2; g3.fill(); g3.stroke();
+    g3.restore();
+    return { zone: p.zone, wv, at: out, c2 };
+  };
+  for (const p of pieces) if (!facing(p)) arrow(p, 0.55);
   // faces
-  const vis = pieces.filter(p => { const c = p.poly[0]; return (cam[0] - c[0]) * p.n[0] + (cam[1] - c[1]) * p.n[1] + (cam[2] - c[2]) * p.n[2] > 0; });
-  const labels = [];
+  const vis = pieces.filter(facing);
   for (const p of vis) {
     const pts = p.poly.map(proj), wv = R.net(p.zone, P.cpi), col = divColor(wv / scaleKPa);
     const light = 0.78 + 0.22 * Math.max(0, p.n[2] * 0.6 + p.n[0] * 0.3 - p.n[1] * 0.2);
     g3.fillStyle = rgb(col.map(c => Math.min(255, c * light))); g3.strokeStyle = 'rgba(6,34,46,.55)'; g3.lineWidth = 1;
     g3.beginPath(); pts.forEach((q, i) => i ? g3.lineTo(q[0], q[1]) : g3.moveTo(q[0], q[1])); g3.closePath(); g3.fill(); g3.stroke();
-    let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    if (Math.abs(area) / 2 > 900) {
-      const c3d = [0, 1, 2].map(j => p.poly.reduce((s, q) => s + q[j], 0) / p.poly.length), c2 = proj(c3d);
-      labels.push([c2[0], c2[1], p.zone, wv, c3d, p.n]);
-    }
   }
   // building edges
   g3.strokeStyle = '#06222e'; g3.lineWidth = 1.6;
   for (const f of faces()) { const c = f.poly[0]; if ((cam[0] - c[0]) * f.n[0] + (cam[1] - c[1]) * f.n[1] + (cam[2] - c[2]) * f.n[2] <= 0) continue; const pts = f.poly.map(proj); g3.beginPath(); pts.forEach((q, i) => i ? g3.lineTo(q[0], q[1]) : g3.moveTo(q[0], q[1])); g3.closePath(); g3.stroke(); }
-  g3.font = '600 13px Inter, sans-serif'; g3.textAlign = 'center';
-  // pressure arrows push into the face, suction arrows pull away from it
+  const labels = vis.map(p => arrow(p, 1));
+  // zone name and value on a small dark tag at the outer end of each arrow, so they stay readable on any colour
+  g3.textAlign = 'center'; g3.textBaseline = 'middle';
+  const placed = [];
   for (const lb of labels) {
-    const [x, y, z, wv, c3d, nrm] = lb, len = (0.35 + 0.65 * Math.min(1, Math.abs(wv) / scaleKPa)) * size * 0.16;
-    const out = [c3d[0] + nrm[0] * len, c3d[1] + nrm[1] * len, c3d[2] + nrm[2] * len];
-    const [s, e] = wv >= 0 ? [proj(out), proj(c3d)] : [proj(c3d), proj(out)];
-    const col = wv >= 0 ? '#ff2e3e' : '#2f6bff';
-    g3.strokeStyle = '#06222e'; g3.lineWidth = 5; g3.beginPath(); g3.moveTo(s[0], s[1]); g3.lineTo(e[0], e[1]); g3.stroke();
-    g3.strokeStyle = col; g3.fillStyle = col; g3.lineWidth = 3; g3.beginPath(); g3.moveTo(s[0], s[1]); g3.lineTo(e[0], e[1]); g3.stroke();
-    const an = Math.atan2(e[1] - s[1], e[0] - s[0]);
-    g3.beginPath(); g3.moveTo(e[0], e[1]); g3.lineTo(e[0] - 11 * Math.cos(an - 0.45), e[1] - 11 * Math.sin(an - 0.45)); g3.lineTo(e[0] - 11 * Math.cos(an + 0.45), e[1] - 11 * Math.sin(an + 0.45)); g3.closePath(); g3.fill();
-    lb.tip = proj(out);
+    const txt = `${lb.zone} ${fmt(lb.wv)}`; g3.font = '600 12px Inter, sans-serif';
+    const tw = g3.measureText(txt).width + 10, th = 18;
+    let dx = lb.at[0] - lb.c2[0], dy = lb.at[1] - lb.c2[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    let x = lb.at[0] + dx * (tw / 2 + 4), y = lb.at[1] + dy * (th / 2 + 4);
+    for (let k = 0; k < 6 && placed.some(r => Math.abs(r[0] - x) < (r[2] + tw) / 2 && Math.abs(r[1] - y) < th); k++) y += th;
+    placed.push([x, y, tw]);
+    g3.fillStyle = 'rgba(6,34,46,.85)'; g3.beginPath(); g3.roundRect ? g3.roundRect(x - tw / 2, y - th / 2, tw, th, 5) : g3.rect(x - tw / 2, y - th / 2, tw, th); g3.fill();
+    g3.fillStyle = lb.wv >= 0 ? '#ffb3b9' : '#b9ccff'; g3.fillText(txt, x, y + 0.5);
   }
-  for (const [x, y, z, wv, , , ] of labels) {
-    g3.fillStyle = 'rgba(6,34,46,.9)'; g3.font = '600 13px Inter, sans-serif'; g3.fillText(z, x + 14, y - 2);
-    g3.font = '12px Inter, sans-serif'; g3.fillText(fmt(wv), x + 14, y + 13);
-  }
+  g3.textBaseline = 'alphabetic';
   // wind arrow
   const wv0 = wd, st0 = [cx - wv0[0] * (size * 0.4 + P.B / 2), cy - wv0[1] * (size * 0.4 + P.L / 2), R.hr * 1.5];
   const ar = [st0, [st0[0] + wv0[0] * size * 0.3, st0[1] + wv0[1] * size * 0.3, R.hr * 1.5]];

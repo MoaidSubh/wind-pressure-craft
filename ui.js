@@ -51,6 +51,12 @@ function open(title, html, colour) {
   dlg.querySelector('h3').textContent = title; dlg.querySelector('.ib').innerHTML = html;
   dlg.showModal();
 }
+// Any button with data-info="templateId" opens that template's text in the same pop-up.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-info]'); if (!b) return;
+  const t = document.getElementById(b.dataset.info); if (!t) return;
+  open(t.dataset.title || 'About this', t.innerHTML, '#2fbf71');
+});
 // Static explanation paragraphs (no id, not a status line, no controls inside) leave the card;
 // an ⓘ button next to the card's title opens them.
 const cards = [...document.querySelectorAll('.grp')].reverse(); // inner groups first

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.1">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -172,6 +172,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.15.2: clearer pressure arrows on the 3D view: bigger outlined heads, every zone keeps its arrow when you zoom or turn the view, and each value sits on a dark tag. Roof case buttons renamed "Roof uplift (max suction)" and "Roof downward (max pressure)", with a green i that explains them.</li>
       <li>v0.15.1: move the building without turning it: Move building (drag the purple dot), N / S / W / E step buttons with a step in m, cm or mm, and editable East / North offsets; the rotation angle can be typed. Coordinates show more decimals for cm and mm.</li>
       <li>v0.15.0: new site steps. Start page holds only the building dimensions (settings are folded below). On the Site map: 1. Locate the building (tap the map, search, coordinates or AI), turn it, then 2. Accept location; Clear building location starts afresh. The coordinates are those of the building's north-west outside corner. Wind speed and terrain open after Accept.</li>
       <li>v0.14.1: fix: when the site is set from coordinates or the AI, the map now moves there with the building and the blue pin; the direction labels hide when zoomed out.</li>
@@ -355,7 +356,7 @@ body.isbusy{cursor:wait}
 <section class="page" id="pg-press">
   <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
   <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° left wall</button><button data-dir="90" aria-pressed="false">90° front gable</button><button data-dir="180" aria-pressed="false">180° right wall</button><button data-dir="270" aria-pressed="false">270° back gable</button></div>
-  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof suction case</button><button data-rc="pos" aria-pressed="false">Roof pressure case</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof uplift (max suction)</button><button data-rc="pos" aria-pressed="false">Roof downward (max pressure)</button></div><button type="button" class="ibtn" data-info="rcInfo" aria-label="Explain the roof cases">i</button>
   <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
 </div></div>
   <div class="press-main">
@@ -434,7 +435,7 @@ body.isbusy{cursor:wait}
 <section class="page" id="pg-loads">
   <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
   <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° left wall</button><button data-dir="90" aria-pressed="false">90° front gable</button><button data-dir="180" aria-pressed="false">180° right wall</button><button data-dir="270" aria-pressed="false">270° back gable</button></div>
-  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof suction case</button><button data-rc="pos" aria-pressed="false">Roof pressure case</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof uplift (max suction)</button><button data-rc="pos" aria-pressed="false">Roof downward (max pressure)</button></div><button type="button" class="ibtn" data-info="rcInfo" aria-label="Explain the roof cases">i</button>
   <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
 </div></div>
   <div class="lgrid">
@@ -511,22 +512,26 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.15.1"></script>
-<script src="lbm.js?v=0.15.1"></script>
-<script src="app.js?v=0.15.1"></script>
-<script src="loads.js?v=0.15.1"></script>
-<script src="export.js?v=0.15.1"></script>
+<script src="engine.js?v=0.15.2"></script>
+<script src="lbm.js?v=0.15.2"></script>
+<script src="app.js?v=0.15.2"></script>
+<script src="loads.js?v=0.15.2"></script>
+<script src="export.js?v=0.15.2"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.15.1"></script>
-<script src="ai.js?v=0.15.1"></script>
+<script src="site.js?v=0.15.2"></script>
+<script src="ai.js?v=0.15.2"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.15.1"></script>
-<script src="era5.js?v=0.15.1"></script>
-<script src="terrai.js?v=0.15.1"></script>
-<script src="codeai.js?v=0.15.1"></script>
-<script src="ui.js?v=0.15.1"></script>
+<script src="livemap.js?v=0.15.2"></script>
+<script src="era5.js?v=0.15.2"></script>
+<script src="terrai.js?v=0.15.2"></script>
+<script src="codeai.js?v=0.15.2"></script>
+<script src="ui.js?v=0.15.2"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
+<p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>
+<p><b>Roof downward (max pressure)</b> uses the positive values. On low slopes these are small, and after the internal pressure c<sub>pi</sub> +0.2 is taken off the net value can even be slightly negative (for example −0.08 kPa). The wind pushes down on the windward slope and adds to dead and snow load. This can govern the rafters and the frame sway.</p>
+<p>Combine each case with c<sub>pi</sub> +0.2 and −0.3 and keep the worst. For wind on the gables (90° and 270°) the table has only one set, so the buttons are switched off.</p></template>
 </body>
 </html>
