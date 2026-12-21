@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.3.0';
-const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: 1.55, view: 'v3d', page: 'home' };
+const APP_VERSION = '1.3.1';
+const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: innerWidth < 500 ? 2.2 : 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
 const fmt = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);

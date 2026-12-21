@@ -58,6 +58,10 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setSupportMultipleWindows(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // Keep the app's own text sizes: the phone's large-font setting would otherwise blow up every label.
+        s.setTextZoom(100);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
 
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setWebViewClient(new WebViewClient() {

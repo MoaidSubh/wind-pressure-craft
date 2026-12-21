@@ -31,7 +31,7 @@ function legend(g, w, items) { let x = 10; g.font = '12px Inter, sans-serif'; g.
 const mm = id => (parseFloat($(id).value) || 0) / 1000;
 
 // ---------- 3D view ----------
-const v3 = { yaw: -0.9, pitch: 0.45, dist: 1.25 };
+const v3 = { yaw: -0.9, pitch: 0.45, dist: innerWidth < 500 ? 1.7 : 1.25 };
 function members3D(P, R, Ly) {
   const a = P.alpha * DEG, out = [];
   for (const y of Ly.ys) out.push([[0, y, 0], [0, y, P.he], 'frame'], [[0, y, P.he], [P.B / 2, y, R.hr], 'frame'], [[P.B / 2, y, R.hr], [P.B, y, P.he], 'frame'], [[P.B, y, P.he], [P.B, y, 0], 'frame']);
