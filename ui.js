@@ -17,6 +17,7 @@ window.fetch = (...a) => T.busy(f0(...a)); // search, altitude, weather record, 
 {
   const $ = id => document.getElementById(id), pairs = [['sB', 'B'], ['sL', 'L'], ['sHe', 'he'], ['sAl', 'alpha']];
   try { const b = JSON.parse(localStorage.getItem('wt-bldg') || 'null'); if (b) { pairs.forEach(([, id]) => { if (b[id] != null) $(id).value = b[id]; }); T.update(); } } catch (e) {}
+  if (window.LD) LD.dims(); // width and length always follow the bay lists
   const keep = () => { try { localStorage.setItem('wt-bldg', JSON.stringify(Object.fromEntries(pairs.map(([, id]) => [id, $(id).value])))); } catch (e) {} };
   pairs.forEach(([s, id]) => {
     $(s).value = $(id).value;

@@ -19,6 +19,7 @@ mirrors.forEach(m => {
   src.addEventListener(ev, () => { if (m.value !== src.value) m.value = src.value; keep(); });
 });
 ['hform', 'hxform'].forEach(id => $(id).addEventListener('submit', e => e.preventDefault()));
+L.dims();
 
 // ---------- shared drawing helpers ----------
 const COL = { bg: '#06222e', skin: 'rgba(160,200,215,.16)', edge: '#e3f4f9', frame: '#ff8a3d', purlin: '#4fe0f5', girt: '#7dff4d', wcol: '#ffd400', text: '#cfe6ee', mute: '#94b6c2' };
@@ -37,7 +38,7 @@ function members3D(P, R, Ly) {
   for (const s of Ly.ss) { const x = s * Math.cos(a), z = P.he + s * Math.sin(a); out.push([[x, 0, z], [x, P.L, z], 'purlin']); if (P.B - x > x + 1e-6) out.push([[P.B - x, 0, z], [P.B - x, P.L, z], 'purlin']); }
   for (const z of Ly.zs) out.push([[0, 0, z], [0, P.L, z], 'girt'], [[P.B, 0, z], [P.B, P.L, z], 'girt']);
   for (const y of [0, P.L]) {
-    for (const x of Ly.xs.slice(1, -1)) out.push([[x, y, 0], [x, y, T.roofZ(x)], 'wcol']);
+    for (const x of Ly.xw(y ? 'yL' : 'y0').slice(1, -1)) out.push([[x, y, 0], [x, y, T.roofZ(x)], 'wcol']);
     for (const z of Ly.zg) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; out.push([[xr, y, z], [P.B - xr, y, z], 'girt']); }
   }
   return out;
@@ -89,7 +90,7 @@ function drawPlan(P, R, Ly) {
   for (const y of Ly.ys) seg(g, [X(y), Y(0)], [X(y), Y(P.B)], COL.frame, 2.5);
   g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.strokeRect(X(0), Y(P.B), P.L * sc, P.B * sc);
   label(g, `${Ly.ys.length} frames, ${Ly.ys.length - 1} bays`, 10, 18);
-  label(g, `L = ${P.L} m`, X(P.L / 2), Y(0) + 15, COL.mute, 'center');
+  label(g, `L = ${+P.L.toFixed(3)} m`, X(P.L / 2), Y(0) + 15, COL.mute, 'center');
   label(g, `${Ly.ss.length} purlins per slope, ridge dashed`, w - 10, 18, COL.purlin, 'right');
 }
 
@@ -103,8 +104,8 @@ function drawSide(P, R, Ly) {
   g.fillStyle = COL.frame; for (const y of Ly.ys) g.fillRect(X(y) - dc / 2, Y(P.he), dc, P.he * sc);
   g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.strokeRect(X(0), Y(P.he), P.L * sc, P.he * sc);
   seg(g, [X(0) - 8, Y(0)], [X(P.L) + 8, Y(0)], COL.mute, 1);
-  label(g, `${Ly.zs.length} girt levels at ${Ly.gstep.toFixed(2)} m`, 10, 18, COL.girt);
-  label(g, `eave ${P.he} m`, w - 10, 18, COL.mute, 'right');
+  label(g, `${Ly.zs.length} girt levels`, 10, 18, COL.girt);
+  label(g, `L = ${+P.L.toFixed(3)} m, eave ${P.he} m`, w - 10, 18, COL.mute, 'right');
 }
 
 // ---------- end wall elevation ----------
@@ -116,10 +117,13 @@ function drawEnd(P, R, Ly) {
   for (const z of Ly.zg) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; seg(g, [X(xr), Y(z)], [X(P.B - xr), Y(z)], COL.girt, 1.2); }
   const dw = Math.max(1.5, mm('wd') * sc), dc = Math.max(1.5, mm('cd') * sc);
   g.fillStyle = COL.wcol; for (const x of Ly.xs.slice(1, -1)) { const zt = T.roofZ(x); g.fillRect(X(x) - dw / 2, Y(zt), dw, zt * sc); }
+  // right (back) end wall columns, dashed where they differ from the left (front) wall
+  for (const x of Ly.xsB.slice(1, -1)) if (!Ly.xs.some(v => Math.abs(v - x) < 0.01)) { const zt = T.roofZ(x); g.strokeStyle = '#ff6bd5'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.strokeRect(X(x) - dw / 2, Y(zt), dw, zt * sc); g.setLineDash([]); }
   g.fillStyle = COL.frame; g.fillRect(X(0), Y(P.he), dc, P.he * sc); g.fillRect(X(P.B) - dc, Y(P.he), dc, P.he * sc);
   g.beginPath(); out.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.closePath(); g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.stroke();
-  label(g, `${Math.max(0, Ly.xs.length - 2)} wind columns at ${(P.B / (Ly.xs.length - 1)).toFixed(2)} m`, 10, 18, COL.wcol);
-  label(g, `B = ${P.B} m`, X(P.B / 2), Y(0) + 15, COL.mute, 'center');
+  label(g, `Left end wall: ${Math.max(0, Ly.xs.length - 2)} wind columns`, 10, 18, COL.wcol);
+  if (Ly.xsB.slice(1, -1).some(x => !Ly.xs.some(v => Math.abs(v - x) < 0.01)) || Ly.xsB.length !== Ly.xs.length) label(g, `Right end wall (dashed): ${Math.max(0, Ly.xsB.length - 2)}`, w - 10, 18, '#ff6bd5', 'right');
+  label(g, `B = ${+P.B.toFixed(3)} m`, X(P.B / 2), Y(0) + 15, COL.mute, 'center');
 }
 
 // ---------- frame section: skin, member depths and centrelines ----------

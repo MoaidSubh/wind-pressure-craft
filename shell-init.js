@@ -8,7 +8,7 @@ What the app does
 Wind loads on a clear-span pre-engineered steel building (PEB) with a gable roof, to Eurocode EN 1991-1-4. The pressures are always calculated to Eurocode; the basic wind speed can come from a weather record, from any country's code, or from your own value.
 
 How to use it
-1. Start: type the building width (span), length, eave height and roof slope, then the structure layout (bays, end wall columns, purlins, girts) and the member depths. The 3D view and four drawings show the geometry at once.
+1. Start: type the building width (span), length, eave height and roof slope, then the structure layout as spacing lists (frame bays, left and right end wall column bays, purlins, girts; 8*6 means eight bays of 6 m) and the member depths. The length and width are worked out from the bays. The 3D view and four drawings show the geometry at once.
 2. Site: press Locate the building and tap the map (or search, type coordinates, use your location or the AI). Turn and move the building until it sits right, then press Accept location.
 3. Wind speed: tick one of three – the weather record (ERA5, press Compute), the code of the country, or a custom value.
 4. Terrain: set the terrain category for each wind direction, by hand or with "AI terrain from satellite image".

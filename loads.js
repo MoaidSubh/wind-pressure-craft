@@ -5,26 +5,52 @@ const ls = { type: 'frame', sel: {} };
 const DEG = Math.PI / 180;
 
 // ---------- layout ----------
-function layout() {
-  const P = T.P, R = T.R, n = id => parseFloat($(id).value);
-  const s = Math.max(1, n('s') || 7.5), eb0 = n('eb'), cw = Math.max(1, n('cw') || 6), pp = Math.max(0.3, n('pp') || 1.5), gg = Math.max(0.3, n('gg') || 1.5);
-  let ys = [], note;
-  const eb = eb0 > 0 && eb0 < P.L / 2 ? eb0 : 0;
-  if (eb) {
-    const Li = P.L - 2 * eb, k = Math.max(1, Math.round(Li / s)), si = Li / k;
-    ys = [0]; for (let i = 0; i <= k; i++) ys.push(eb + i * si); ys.push(P.L);
-    note = `${k + 2} bays: end bays ${eb.toFixed(2)} m, ${k} inner bays at ${si.toFixed(3)} m.`;
-  } else {
-    const k = Math.max(1, Math.round(P.L / s)), si = P.L / k;
-    for (let i = 0; i <= k; i++) ys.push(i * si);
-    note = `${k} equal bays at ${si.toFixed(3)} m.`;
+// Spacing lists: "6, 8*6, 6" = 6 m, then eight bays of 6 m, then 6 m. Commas, spaces or semicolons separate;
+// "n*s" or "n x s" repeats s n times.
+function parseList(txt) {
+  const out = [], bad = [];
+  for (const t of String(txt || '').replace(/[;\s]+/g, ',').split(',').filter(Boolean)) {
+    const m = t.match(/^(\d+)\s*[*x×]\s*(\d*\.?\d+)$/i), v = m ? +m[2] : +t;
+    if (!(v > 0) || (m && !(+m[1] > 0))) { bad.push(t); continue; }
+    for (let i = 0; i < (m ? +m[1] : 1); i++) out.push(v);
   }
-  const nc = Math.max(1, Math.round(P.B / cw)), xs = []; for (let i = 0; i <= nc; i++) xs.push(i * P.B / nc);
-  const Ls = (P.B / 2) / Math.cos(P.alpha * DEG), np = Math.max(1, Math.ceil(Ls / pp - 1e-9)), ss = []; for (let i = 0; i <= np; i++) ss.push(i * Ls / np);
-  const ng = Math.max(1, Math.ceil(P.he / gg - 1e-9)), zs = []; for (let i = 1; i <= ng; i++) zs.push(i * P.he / ng);
-  const gstep = P.he / ng, zg = []; for (let z = gstep; z < R.hr - 0.05; z += gstep) zg.push(z);
-  note += ` ${nc - 1} wind columns per end wall at ${(P.B / nc).toFixed(3)} m. ${np + 1} purlins per slope at ${(Ls / np).toFixed(3)} m along the slope. ${ng} girt levels at ${gstep.toFixed(3)} m.`;
-  return { ys, xs, ss, Ls, zs, zg, note, gstep };
+  return { vals: out, bad };
+}
+const sum = a => a.reduce((s, v) => s + v, 0);
+const cum = a => { const o = [0]; a.forEach(v => o.push(o[o.length - 1] + v)); return o; };
+// positions from a spacing list that fills a length: the last spacing repeats, the final gap ends at the length
+function fill(list, len) {
+  const o = [0]; let i = 0;
+  while (o[o.length - 1] < len - 1e-6 && o.length < 500) { o.push(o[o.length - 1] + list[Math.min(i, list.length - 1)]); i++; }
+  o.pop(); if (len - o[o.length - 1] < 0.05 && o.length > 1) o.pop(); o.push(len); return o;
+}
+// Width and length come from the bay lists: write them into the building inputs (all pages follow them).
+function dims() {
+  const f = parseList($('bays').value).vals, w = parseList($('ewF').value).vals;
+  const Lc = +sum(f).toFixed(3), Bc = +sum(w).toFixed(3);
+  for (const [id, v] of [['L', Lc], ['B', Bc]]) if (v > 0 && parseFloat($(id).value) !== v) { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); }
+}
+function layout() {
+  const P = T.P, R = T.R, lists = {}, warn = [];
+  for (const [id, name, def] of [['bays', 'Frame bays', '6, 8*6, 6'], ['ewF', 'Left end wall', '5*6'], ['ewB', 'Right end wall', '5*6'], ['purl', 'Roof purlins', '1.5'], ['girt', 'Side wall girts', '1.6']]) {
+    const r = parseList($(id).value);
+    if (r.bad.length) warn.push(`${name}: "${r.bad.join(', ')}" is not a spacing.`);
+    lists[id] = r.vals.length ? r.vals : parseList(def).vals;
+  }
+  const ys = cum(lists.bays), xs = cum(lists.ewF);
+  let xsB = cum(lists.ewB);
+  const sB = xsB[xsB.length - 1];
+  if (Math.abs(sB - P.B) > 0.001) { warn.push(`Right end wall adds up to ${+sB.toFixed(3)} m but the width is ${P.B} m (from the left end wall). Make them equal; until then the right end wall is stretched to fit.`); xsB = xsB.map(x => x * P.B / sB); }
+  const Ls = (P.B / 2) / Math.cos(P.alpha * DEG), ss = fill(lists.purl, Ls);
+  const zs = fill(lists.girt, P.he).slice(1);
+  // gable girts: the side wall levels, then the last spacing continues up into the gable
+  const zg = zs.slice(), gl = lists.girt[lists.girt.length - 1];
+  for (let z = P.he + gl; z < R.hr - 0.05; z += gl) zg.push(z);
+  const gstep = zs.length ? zs[0] : P.he;
+  const fmtL = a => a.length > 1 && a.every(v => Math.abs(v - a[0]) < 1e-6) ? `${a.length} × ${+a[0].toFixed(3)} m` : a.map(v => +v.toFixed(3)).join(', ') + ' m';
+  const note = `${ys.length} frames, ${ys.length - 1} bays (${fmtL(lists.bays)}): length L = ${+P.L.toFixed(3)} m. Left end wall ${xs.length - 2} wind columns (${fmtL(lists.ewF)}): width B = ${+P.B.toFixed(3)} m. Right end wall ${xsB.length - 2} wind columns. ${ss.length} purlins per slope over ${Ls.toFixed(3)} m. ${zs.length} girt levels on the long walls, ${zg.length} on the end walls.`;
+  const xw = wall => wall === 'yL' ? xsB : xs;
+  return { ys, xs, xsB, xw, ss, Ls, zs, zg, note: warn.length ? warn.join(' ') + ' ' + note : note, warn, gstep, lists };
 }
 
 // ---------- integration over tributary strips ----------
@@ -90,11 +116,11 @@ function members(Ly) {
     out.title = `Frame ${i + 1} at y = ${yf.toFixed(2)} m, tributary width ${(tb - ta).toFixed(3)} m`;
     out.note = i === 0 || i === Ly.ys.length - 1 ? 'End frame: the gable wall itself is carried by the wind columns and gable girts.' : '';
   } else if (ls.type === 'wcol') {
-    const wall = sel.wall || 'y0', yw = wall === 'y0' ? 0 : P.L, cols = Ly.xs.slice(1, -1);
+    const wall = sel.wall || 'y0', yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), cols = X.slice(1, -1);
     if (!cols.length) { out.title = 'No wind columns: the end wall column spacing is wider than the span.'; out.view = wall; return out; }
-    const i = clampSel('col', cols.length), xc = cols[i], [ta, tb] = trib(Ly.xs, i + 1);
+    const i = clampSel('col', cols.length), xc = cols[i], [ta, tb] = trib(X, i + 1);
     out.list = [{ name: 'Wind column', face: wall, A: [xc, yw, 0], B: [xc, yw, T.roofZ(xc)], td: [1, 0, 0], ta, tb, len: T.roofZ(xc) }];
-    out.view = wall; out.title = `Wind column ${i + 1} on the ${wall === 'y0' ? 'front' : 'back'} end wall, x = ${xc.toFixed(2)} m, height ${T.roofZ(xc).toFixed(2)} m`;
+    out.view = wall; out.title = `Wind column ${i + 1} on the ${wall === 'y0' ? 'left (front)' : 'right (back)'} end wall, x = ${xc.toFixed(2)} m, height ${T.roofZ(xc).toFixed(2)} m`;
   } else if (ls.type === 'purlin') {
     const slope = sel.slope || 'r1', k = clampSel('pl', Ly.ss.length), j = clampSel('bay', Ly.ys.length - 1), s = Ly.ss[k];
     const x = slope === 'r1' ? s * Math.cos(a) : P.B - s * Math.cos(a), z = P.he + s * Math.sin(a);
@@ -111,8 +137,8 @@ function members(Ly) {
       out.view = wall; out.title = `${wall === 'x0' ? 'Left' : 'Right'} long wall ${out.list[0].name.toLowerCase()} at z = ${z.toFixed(2)} m, bay ${j + 1}, tributary ${(hi - lo).toFixed(3)} m`;
       out.note = 'The bottom half of the lowest strip goes to the base; the eave strut takes the top half strip of the wall.';
     } else {
-      const yw = wall === 'y0' ? 0 : P.L, k = clampSel('lvl', Ly.zg.length), j = clampSel('pan', Ly.xs.length - 1), z = Ly.zg[k];
-      let x0 = Ly.xs[j], x1 = Ly.xs[j + 1];
+      const yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), k = clampSel('lvl', Ly.zg.length), j = clampSel('pan', X.length - 1), z = Ly.zg[k];
+      let x0 = X[j], x1 = X[j + 1];
       // clip the girt to where the wall is taller than its level
       const top = x => T.roofZ(x) - z;
       if (top(x0) < 0 || top(x1) < 0) {
@@ -122,7 +148,7 @@ function members(Ly) {
       if (x1 - x0 < 0.05) { out.title = 'This girt level does not exist in this panel (above the roof line).'; out.view = wall; return out; }
       const lo = k > 0 ? -(z - Ly.zg[k - 1]) / 2 : -z / 2, hi = k < Ly.zg.length - 1 ? (Ly.zg[k + 1] - z) / 2 : (T.R.hr - z);
       out.list = [{ name: 'Gable girt', face: wall, A: [x0, yw, z], B: [x1, yw, z], td: [0, 0, 1], ta: lo, tb: hi, len: x1 - x0 }];
-      out.view = wall; out.title = `${wall === 'y0' ? 'Front' : 'Back'} end wall girt at z = ${z.toFixed(2)} m, panel ${j + 1} (x ${x0.toFixed(2)} to ${x1.toFixed(2)} m)`;
+      out.view = wall; out.title = `${wall === 'y0' ? 'Left (front)' : 'Right (back)'} end wall girt at z = ${z.toFixed(2)} m, panel ${j + 1} (x ${x0.toFixed(2)} to ${x1.toFixed(2)} m)`;
       out.note = 'Gable girts span between wind columns (or corner columns). The top girt takes the strip up to the roof line.';
     }
   }
@@ -137,14 +163,14 @@ function selectors(Ly) {
   const bays = Ly.ys.slice(0, -1).map((y, i) => `Bay ${i + 1} (${y.toFixed(1)}–${Ly.ys[i + 1].toFixed(1)} m)`);
   let html = '';
   if (ls.type === 'frame') { clampSel('frame', Ly.ys.length); html = f('frame', 'Frame', Ly.ys.map((y, i) => `Frame ${i + 1} (y = ${y.toFixed(2)} m)`)); }
-  if (ls.type === 'wcol') { const c = Ly.xs.slice(1, -1); clampSel('col', Math.max(1, c.length)); html = f('wall', 'End wall', ['Front, y = 0', 'Back, y = L']) + f('col', 'Column', c.map((x, i) => `Column ${i + 1} (x = ${x.toFixed(2)} m)`)); }
+  if (ls.type === 'wcol') { const c = Ly.xw(sel.wall || 'y0').slice(1, -1); clampSel('col', Math.max(1, c.length)); html = f('wall', 'End wall', ['Left end wall (front, y = 0)', 'Right end wall (back, y = L)']) + f('col', 'Column', c.map((x, i) => `Column ${i + 1} (x = ${x.toFixed(2)} m)`)); }
   if (ls.type === 'purlin') { clampSel('pl', Ly.ss.length); clampSel('bay', bays.length); html = f('slope', 'Roof slope', ['Left slope', 'Right slope']) + f('pl', 'Purlin line', Ly.ss.map((s, i) => `${i === 0 ? 'Eave' : i === Ly.ss.length - 1 ? 'Ridge' : 'Purlin ' + (i + 1)} (${s.toFixed(2)} m)`)) + f('bay', 'Bay', bays); }
   if (ls.type === 'girt') {
     const g = sel.gwall || 'x0', long = g === 'x0' || g === 'xB';
     const lv = long ? Ly.zs : Ly.zg; clampSel('lvl', lv.length);
-    html = f('gwall', 'Wall', ['Left long wall', 'Right long wall', 'Front end wall', 'Back end wall']) + f('lvl', 'Girt level', lv.map((z, i) => `Level ${i + 1} (z = ${z.toFixed(2)} m)`));
+    html = f('gwall', 'Wall', ['Left long wall', 'Right long wall', 'Left end wall (front)', 'Right end wall (back)']) + f('lvl', 'Girt level', lv.map((z, i) => `Level ${i + 1} (z = ${z.toFixed(2)} m)`));
     if (long) { clampSel('bay', bays.length); html += f('bay', 'Bay', bays); }
-    else { clampSel('pan', Ly.xs.length - 1); html += f('pan', 'Panel', Ly.xs.slice(0, -1).map((x, i) => `Panel ${i + 1} (${x.toFixed(1)}–${Ly.xs[i + 1].toFixed(1)} m)`)); }
+    else { const X = Ly.xw(g); clampSel('pan', X.length - 1); html += f('pan', 'Panel', X.slice(0, -1).map((x, i) => `Panel ${i + 1} (${x.toFixed(1)}–${X[i + 1].toFixed(1)} m)`)); }
   }
   $('msel').innerHTML = html;
   const map = { wall: ['y0', 'yL'], slope: ['r1', 'r2'], gwall: ['x0', 'xB', 'y0', 'yL'] };
@@ -193,7 +219,7 @@ function drawPlan(Ly, M, res) {
     for (const y of Ly.ys) line([0, y, 0], [0, y, P.he]);
     g.setLineDash([4, 4]); for (const z of Ly.zs) line([0, 0, z], [0, P.L, z]); g.setLineDash([]);
   } else {
-    for (const x of Ly.xs) line([x, 0, 0], [x, 0, T.roofZ(x)]);
+    for (const x of Ly.xw(view)) line([x, 0, 0], [x, 0, T.roofZ(x)]);
     g.setLineDash([4, 4]); for (const z of Ly.zg) line([0, 0, z], [P.B, 0, z]); g.setLineDash([]);
   }
   // tributary strips and the member
@@ -214,7 +240,7 @@ function drawPlan(Ly, M, res) {
   for (const [x, y, z, wv] of labels) { g.fillStyle = 'rgba(6,34,46,.85)'; g.font = '600 13px Inter, sans-serif'; g.fillText(z, x, y - 2); g.font = '12px Inter, sans-serif'; g.fillText(T.fmt(wv), x, y + 13); }
   // axis labels and wind
   g.fillStyle = '#94b6c2'; g.font = '13px Inter, sans-serif'; g.textAlign = 'left';
-  const names = { roof: 'Roof plan: length along, span across, ridge in the middle', x0: 'Left long wall elevation', xB: 'Right long wall elevation', y0: 'Front end wall elevation (y = 0)', yL: 'Back end wall elevation (y = L)' };
+  const names = { roof: 'Roof plan: length along, span across, ridge in the middle', x0: 'Left long wall elevation', xB: 'Right long wall elevation', y0: 'Left end wall elevation (front, y = 0)', yL: 'Right end wall elevation (back, y = L)' };
   g.fillText(names[view], 12, 22);
   let wind;
   const wd = P.wdir;
@@ -333,9 +359,9 @@ function allCases(Ly) {
   });
 }
 document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { ls.type = b.dataset.mt; document.querySelectorAll('[data-mt]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
-$('lform').addEventListener('input', render); $('lform').addEventListener('submit', e => e.preventDefault());
+$('lform').addEventListener('input', () => { dims(); render(); }); $('lform').addEventListener('submit', e => e.preventDefault());
 addEventListener('resize', () => T.state.page === 'loads' && render());
 T.hooks.push(() => { if (T.state.page === 'loads') render(); });
-window.LD = { layout, members, integrate, beamStats, ls, render };
+window.LD = { layout, members, integrate, beamStats, ls, render, dims, parseList };
 render();
 }

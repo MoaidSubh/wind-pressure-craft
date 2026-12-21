@@ -82,6 +82,7 @@ function header(o, M, cmt) {
     `${cmt} ${M.title}`,
     `${cmt} Eurocode EN 1991-1-4 recommended values (no National Annex), cpe,10, qp(ze) = ${(R.peak.q / 1000).toFixed(3)} kPa`,
     `${cmt} Building skin: span ${P.B} m, length ${P.L} m, eave ${P.he} m, pitch ${P.alpha} deg, ridge ${R.hr.toFixed(3)} m`,
+    ...(() => { const s = L.layout().lists, j = a => a.map(v => +v.toFixed(3)).join(', '); return [`${cmt} Frame bays (m): ${j(s.bays)}`, `${cmt} Left end wall bays (m): ${j(s.ewF)}; right end wall bays (m): ${j(s.ewB)}`, `${cmt} Purlin spacing (m): ${j(s.purl)}; girt spacing (m): ${j(s.girt)}`]; })(),
     `${cmt} Centrelines offset inside the skin: girt ${o.hg * 1000} mm, purlin ${o.hp * 1000} mm, column ${o.dc * 1000} mm, rafter ${o.dr * 1000} mm, wind column ${o.dw * 1000} mm`,
     `${cmt} Wind loads only (no dead or live load). Sections are placeholders: replace them before design.`,
     `${cmt} Loads integrated over the tributary strip on the skin and scaled to the centreline length (same total force).`
