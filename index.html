@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
@@ -119,6 +120,7 @@ body.isbusy{cursor:wait}
 .vpick{flex-direction:row!important;align-items:center;gap:10px!important;font:700 17px Inter,sans-serif!important;color:var(--ink)!important;margin-bottom:8px;cursor:pointer}.vpick input{width:24px;height:24px;min-height:24px;accent-color:#e8590c;flex:none}
 .vbox{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg)}.vbox b{font:700 24px "Space Grotesk",sans-serif}.vbox span:last-child{font-size:13px;color:var(--mute)}
 .urow{display:flex;align-items:center;gap:10px;font-weight:600}.useg{display:inline-flex;border:2px solid #e8590c;border-radius:10px;overflow:hidden}.useg button{min-height:40px;min-width:64px;border:0;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer}.useg button[aria-pressed=true]{background:#e8590c;color:#fff}
+#newver{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#06222e;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;font:600 15px Inter,sans-serif;box-shadow:0 6px 24px #0006}
 </style>
 </head>
 <body>
@@ -178,6 +180,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.13.5: updates now reach the iPad straight away: the app checks for a newer version when it opens and shows a Reload button.</li>
       <li>v0.13.4: two more choices in the code list: ASCE 7 wind map (type V in mph, m/s or km/h, choose the risk category; the app converts the 3-second gust to the EN 50-year 10-minute mean and shows the working) and Other code, where you type the exact code name and its value. The code name is shown with the result.</li>
       <li>v0.13.3: Units button at the top of Wind speed (m/s or km/h). The code box no longer shows VERIFY and Use it: for countries without a built-in code value the box starts with an estimate and one short note says to replace it with the code value.</li>
       <li>v0.13.2: Wind speed card shows three values one under the other, each in its own box: 1. weather record (Compute button first), 2. code of the country, 3. custom value. Tick the one to use; the design value and Apply are at the bottom.</li>
@@ -498,21 +501,21 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js"></script>
-<script src="lbm.js"></script>
-<script src="app.js"></script>
-<script src="loads.js"></script>
-<script src="export.js"></script>
+<script src="engine.js?v=0.13.5"></script>
+<script src="lbm.js?v=0.13.5"></script>
+<script src="app.js?v=0.13.5"></script>
+<script src="loads.js?v=0.13.5"></script>
+<script src="export.js?v=0.13.5"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js"></script>
-<script src="ai.js"></script>
+<script src="site.js?v=0.13.5"></script>
+<script src="ai.js?v=0.13.5"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js"></script>
-<script src="era5.js"></script>
-<script src="terrai.js"></script>
-<script src="ui.js"></script>
+<script src="livemap.js?v=0.13.5"></script>
+<script src="era5.js?v=0.13.5"></script>
+<script src="terrai.js?v=0.13.5"></script>
+<script src="ui.js?v=0.13.5"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

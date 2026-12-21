@@ -13,6 +13,20 @@ T.busy = p => { on(); return Promise.resolve(p).finally(off); };
 const f0 = window.fetch.bind(window);
 window.fetch = (...a) => T.busy(f0(...a)); // search, altitude, weather record, AI
 
+// ---------- new version check (GitHub Pages caches pages for about 10 minutes) ----------
+async function checkVersion() {
+  try {
+    const r = await f0('version.json?t=' + Date.now(), { cache: 'no-store' }), j = await r.json();
+    if (j.version && j.version !== T.version && !document.getElementById('newver')) {
+      const d = document.createElement('div'); d.id = 'newver';
+      d.innerHTML = `New version ${j.version} is ready. <button class="btn" type="button">Reload</button>`;
+      d.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('v', j.version); location.replace(u.toString()); };
+      document.body.appendChild(d);
+    }
+  } catch (e) {}
+}
+if (!window.claude) { checkVersion(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); }); }
+
 // ---------- explanations in pop-up windows ----------
 const dlg = document.createElement('dialog');
 dlg.className = 'info';
