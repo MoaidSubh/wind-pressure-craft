@@ -137,7 +137,7 @@ $('locIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prevent
 for (const id of ['lat', 'lng']) $(id).addEventListener('change', () => { setSite(parseFloat($('lat').value), parseFloat($('lng').value)); centerOn(); });
 
 // ---------- wind speed ----------
-$('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') + '<option value="asce">ASCE 7 wind map (USA and others)</option><option value="other">Other code: type its name and value</option>';
+$('na').innerHTML = Object.keys(NA).map(k => `<option>${k}</option>`).join('') + '<option value="asce">ASCE 7 wind map (USA and others)</option><option value="other">Other code: insert the correct official or custom code name</option>';
 function naUI() {
   const c = NA[$('na').value], z = $('zone');
   $('zoneRow').hidden = !(c && c.zones); $('mapRow').hidden = !(c && c.map); $('otherRow').hidden = !!c || $('na').value === 'asce'; $('asceRow').hidden = $('na').value !== 'asce';
