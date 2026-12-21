@@ -13,6 +13,16 @@ const inSandbox = !!window.claude;
 let M = null;                         // map adapter
 let bld = null;                       // building centre { lat, lng } or null
 let accepted = false, placing = false, committing = false, elevSeq = 0;
+let origin = null, off = { e: 0, n: 0 }, moveMode = false;  // building centre = placement point + offset (metres east, north)
+const UF = { m: 1, cm: 0.01, mm: 0.001 }, unitF = () => UF[$('lmUnit').value] || 1;
+const dec = () => ({ m: 6, cm: 7, mm: 8 })[$('lmUnit').value] || 6;
+function shift(p, e, n) { return { lat: p.lat + n / 111320, lng: p.lng + e / (111320 * Math.cos(p.lat * Math.PI / 180)) }; }
+function setOff(e, n) {
+  if (!origin) return;
+  off = { e, n }; bld = shift(origin, e, n);
+  $('lmOffE').value = +(e / unitF()).toFixed(3); $('lmOffN').value = +(n / unitF()).toFixed(3);
+  changed();
+}
 
 function country(lat, lng) { const f = S.features().find(f => d3.geoContains(f, [lng, lat])); return f ? f.properties.name : null; }
 function msg(t, bad) { const e = $('lmMsg'); e.style.color = bad ? '#c4124f' : ''; e.innerHTML = t; }
@@ -37,10 +47,10 @@ function draw(fit) {
   if (!M) return;
   if (!bld) { M.bldg(null); return; }
   const g = geom();
-  M.bldg(g.poly, [g.poly[0], g.poly[1]], g.labels, g.ref, [bld.lat, bld.lng]);
+  M.bldg(g.poly, [g.poly[0], g.poly[1]], g.labels, g.ref, [bld.lat, bld.lng], moveMode, (lat, lng) => { const k = Math.cos(origin.lat * Math.PI / 180); setOff((lng - origin.lng) * 111320 * k, (lat - origin.lat) * 111320); });
   if (fit) M.fly(bld.lat, bld.lng, (parseFloat($('L').value) || 60) > 120 ? 16 : 17);
   const c = country(g.ref[0], g.ref[1]);
-  $('lmPt').innerHTML = `Reference corner: <b>${g.ref[0].toFixed(6)}, ${g.ref[1].toFixed(6)}</b> · ${esc(c || 'sea or unknown country')}${accepted ? ' · <b style="color:#0d7a3a">accepted</b>' : ''}`;
+  $('lmPt').innerHTML = `Reference corner: <b>${g.ref[0].toFixed(dec())}, ${g.ref[1].toFixed(dec())}</b> · ${esc(c || 'sea or unknown country')}${accepted ? ' · <b style="color:#0d7a3a">accepted</b>' : ''}`;
   $('lmG').href = `https://www.google.com/maps/search/?api=1&query=${g.ref[0].toFixed(6)},${g.ref[1].toFixed(6)}`;
   $('lmPick').hidden = false;
 }
@@ -50,9 +60,12 @@ function ui() {
   $('lmLocate').classList.toggle('on', placing);
   $('lmClear').disabled = !bld;
   $('lmAccept').disabled = !bld || accepted;
+  $('lmMove').disabled = !bld; $('lmMove').classList.toggle('on', moveMode); $('lmMove').textContent = moveMode ? '✥ Moving: drag the purple dot' : '✥ Move building';
+  document.querySelectorAll('[data-mv], #lmOffE, #lmOffN').forEach(e => e.disabled = !bld);
   document.querySelectorAll('.needsite').forEach(e => e.classList.toggle('locked', !accepted));
 }
 function place(lat, lng, zoom) {
+  origin = { lat, lng }; off = { e: 0, n: 0 }; $('lmOffE').value = 0; $('lmOffN').value = 0;
   bld = { lat, lng }; accepted = false; placing = true;
   draw(true); ui();
   msg('Building placed. Tap the map to move it, turn it with the orientation buttons, then press <b>Accept location</b>.');
@@ -62,7 +75,7 @@ function locate() {
   msg(bld ? 'Tap the map to move the building, or search a place.' : 'Tap the map where the building stands, or search a place, or use My location.');
 }
 function clearLoc() {
-  bld = null; accepted = false; placing = false; elevSeq++;
+  bld = null; origin = null; accepted = false; placing = false; elevSeq++; moveMode = false;
   try { localStorage.removeItem(BCK); } catch (e) {}
   draw(false); $('lmPick').hidden = true; S.clearSite(); ui();
   msg('Building location cleared. Press <b>Locate the building</b> to start again.');
@@ -75,14 +88,14 @@ function commit() {
 }
 async function accept() {
   if (!bld) return;
-  accepted = true; placing = false;
+  accepted = true; placing = false; moveMode = false;
   const g = commit(); draw(false); ui();
-  msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(5)}, ${g.ref[1].toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}.</b> Reading the altitude… Wind speed and terrain are now open below.`);
+  msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(dec())}, ${g.ref[1].toFixed(dec())}${S.site.country ? ', ' + esc(S.site.country) : ''}.</b> Reading the altitude… Wind speed and terrain are now open below.`);
   const my = ++elevSeq;
   try {
     const a = await M.elev(g.ref[0], g.ref[1]); if (my !== elevSeq) return;
     $('alt').value = Math.max(0, Math.round(a)); $('alt').dispatchEvent(new Event('input', { bubbles: true }));
-    msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(5)}, ${g.ref[1].toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}, altitude ${Math.round(a)} m.</b> Wind speed and terrain are now open below.`);
+    msg(`<b style="color:#0d7a3a">Location accepted: ${g.ref[0].toFixed(dec())}, ${g.ref[1].toFixed(dec())}${S.site.country ? ', ' + esc(S.site.country) : ''}, altitude ${Math.round(a)} m.</b> Wind speed and terrain are now open below.`);
   } catch (e) { if (my === elevSeq) msg('<b style="color:#0d7a3a">Location accepted.</b> The altitude could not be read: type it in Site location.'); }
 }
 // Orientation or size changes move the reference corner: keep an accepted site in step.
@@ -122,13 +135,14 @@ function leafletMap() {
     name: 'Free satellite map',
     fly(lat, lng, z) { map.setView([lat, lng], z || Math.max(map.getZoom(), 15)); },
     resize() { map.invalidateSize(); },
-    bldg(poly, wind, labels, ref, centre) {
+    bldg(poly, wind, labels, ref, centre, movable, onDrag) {
       grp.clearLayers(); if (!poly) return;
       L.polygon(poly, { color: '#ffffff', weight: 2, fillColor: '#7048e8', fillOpacity: 0.45, interactive: false }).addTo(grp);
       L.polyline(wind, { color: '#ff2e7e', weight: 6, interactive: false }).addTo(grp);
       labels.forEach(l => L.marker(l.at, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="blab" style="border-color:${l.c}">${l.t}</div>`, iconSize: [0, 0] }) }).addTo(grp));
       L.marker(ref, { interactive: false, icon: dot('#ff2e7e') }).addTo(grp);
-      L.marker(centre, { interactive: false, icon: L.divIcon({ className: 'bcent', html: '<div></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(grp);
+      const cm = L.marker(centre, { interactive: !!movable, draggable: !!movable, icon: L.divIcon({ className: 'bcent' + (movable ? ' mv' : ''), html: '<div></div>', iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(grp);
+      if (movable) { cm.on('dragend', e => { const p = e.target.getLatLng(); onDrag(p.lat, p.lng); }); }
     },
     async search(q) {
       const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=' + encodeURIComponent(q));
@@ -163,8 +177,9 @@ function googleMap() {
     name: 'Google Maps',
     fly(lat, lng, z) { map.setCenter({ lat, lng }); map.setZoom(z || Math.max(map.getZoom(), 15)); },
     resize() {},
-    bldg(poly, wind, labels, ref, centre) {
+    bldg(poly, wind, labels, ref, centre, movable, onDrag) {
       objs.forEach(o => o.setMap(null)); objs = []; if (!poly) return;
+      if (movable) { const cm = new g.Marker({ map, position: { lat: centre[0], lng: centre[1] }, draggable: true, icon: { path: g.SymbolPath.CIRCLE, scale: 12, fillColor: '#7048e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }); cm.addListener('dragend', e => onDrag(e.latLng.lat(), e.latLng.lng())); objs.push(cm); }
       const P = a => a.map(([lat, lng]) => ({ lat, lng }));
       objs.push(new g.Polygon({ map, paths: P(poly), strokeColor: '#fff', strokeWeight: 2, fillColor: '#7048e8', fillOpacity: 0.45, clickable: false }));
       objs.push(new g.Polyline({ map, path: P(wind), strokeColor: '#ff2e7e', strokeWeight: 6, clickable: false }));
@@ -180,10 +195,20 @@ function googleMap() {
   };
 }
 
+// ---------- move (translation) ----------
+$('lmMove').onclick = () => { if (!bld) return; moveMode = !moveMode; draw(false); ui(); if (moveMode) msg('Drag the purple dot to move the building. The rotation stays as it is.'); };
+document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+  const st = (parseFloat($('lmStep').value) || 0) * unitF(), d = b.dataset.mv;
+  setOff(off.e + (d === 'E' ? st : d === 'W' ? -st : 0), off.n + (d === 'N' ? st : d === 'S' ? -st : 0));
+});
+for (const id of ['lmOffE', 'lmOffN']) $(id).addEventListener('change', () => setOff((parseFloat($('lmOffE').value) || 0) * unitF(), (parseFloat($('lmOffN').value) || 0) * unitF()));
+$('lmUnit').addEventListener('change', () => { document.querySelectorAll('.lmU').forEach(e => e.textContent = $('lmUnit').value); $('lmOffE').value = +(off.e / unitF()).toFixed(3); $('lmOffN').value = +(off.n / unitF()).toFixed(3); if (bld) draw(false); });
+
 // ---------- orientation ----------
-function oriUI() { const v = Math.round(S.bearing(0)); $('lmOri').value = v; $('lmOriV').textContent = v + '° ' + S.comp(v); }
-function setOri(v) { $('orient').value = ((Math.round(v) % 360) + 360) % 360; $('orient').dispatchEvent(new Event('input', { bubbles: true })); }
+function oriUI() { const v = S.bearing(0); $('lmOri').value = Math.round(v); if (document.activeElement !== $('lmOriN')) $('lmOriN').value = +v.toFixed(1); $('lmOriV').textContent = S.comp(v); }
+function setOri(v) { $('orient').value = +(((v % 360) + 360) % 360).toFixed(1); $('orient').dispatchEvent(new Event('input', { bubbles: true })); }
 $('lmOri').addEventListener('input', () => setOri(+$('lmOri').value));
+$('lmOriN').addEventListener('change', () => setOri(parseFloat($('lmOriN').value) || 0));
 document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setOri(S.bearing(0) + +b.dataset.rot));
 $('orient').addEventListener('input', () => { oriUI(); changed(); });
 for (const id of ['B', 'L']) $(id).addEventListener('input', changed);
@@ -205,6 +230,7 @@ async function start() {
     if (S.site.lat == null || bld) return;
     let bc = null; try { bc = JSON.parse(localStorage.getItem(BCK) || 'null'); } catch (e) {}
     bld = bc && Math.abs(bc.lat - S.site.lat) < 0.01 && Math.abs(bc.lng - S.site.lng) < 0.01 ? bc : { lat: S.site.lat, lng: S.site.lng };
+    origin = { ...bld }; off = { e: 0, n: 0 };
     accepted = true; draw(true); ui(); msg('Accepted location restored. Press <b>Clear building location</b> to start fresh.');
   };
   T.onSite = () => { if (!committing) adopt(); };

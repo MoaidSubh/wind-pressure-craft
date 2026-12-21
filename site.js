@@ -116,7 +116,7 @@ function setSite(lat, lng) {
     if ($('cAiOut')) $('cAiOut').innerHTML = '';
   }
   site.lastCountry = site.country;
-  $('lat').value = lat.toFixed(6); $('lng').value = lng.toFixed(6);
+  $('lat').value = lat.toFixed(8); $('lng').value = lng.toFixed(8);
   $('gmap').href = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`; $('gmap').hidden = false;
   $('country').textContent = site.country || 'Sea or unknown country';
   if (site.country && NA[site.country]) $('na').value = site.country; else if (/United States/.test(site.country || '')) $('na').value = 'asce'; else $('na').value = 'other';

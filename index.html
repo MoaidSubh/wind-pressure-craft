@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.0">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.15.1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -128,6 +128,8 @@ body.isbusy{cursor:wait}
 .locked{position:relative;opacity:.5;pointer-events:none}.locked::after{content:"Accept the building location on the map first";position:absolute;inset:0;display:grid;place-items:center;font:700 17px Inter,sans-serif;color:#06222e;background:rgba(255,255,255,.35);border-radius:12px;text-align:center;padding:20px}
 .bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
 .settingsbox>summary{font:700 18px Inter,sans-serif;padding:12px 4px;cursor:pointer}
+.orirow .inl{flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.orirow .inl input{width:86px;min-height:40px;flex:none;padding:0 8px}.orirow select{width:auto;min-height:40px}#lmMove.on{background:#7048e8}
+.bcent div{margin:7px}.bcent.mv div{width:28px!important;height:28px!important;margin:0;background:#7048e8;box-shadow:0 0 0 6px #7048e855}
 </style>
 </head>
 <body>
@@ -170,6 +172,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.15.1: move the building without turning it: Move building (drag the purple dot), N / S / W / E step buttons with a step in m, cm or mm, and editable East / North offsets; the rotation angle can be typed. Coordinates show more decimals for cm and mm.</li>
       <li>v0.15.0: new site steps. Start page holds only the building dimensions (settings are folded below). On the Site map: 1. Locate the building (tap the map, search, coordinates or AI), turn it, then 2. Accept location; Clear building location starts afresh. The coordinates are those of the building's north-west outside corner. Wind speed and terrain open after Accept.</li>
       <li>v0.14.1: fix: when the site is set from coordinates or the AI, the map now moves there with the building and the blue pin; the direction labels hide when zoomed out.</li>
       <li>v0.14.0: the Start page begins with your building (width, length, eave height, roof slope), kept on this device. On the Site map the building is drawn to scale on the pin, with the θ = 0° wall in pink and the four wind directions labelled; turn it with the orientation buttons or slider, and the wind directions and terrain sectors follow.</li>
@@ -224,7 +227,11 @@ body.isbusy{cursor:wait}
         <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
         <div id="lmRes"></div>
         <div id="lmap"></div>
-        <div class="orirow"><span>Building orientation</span><button type="button" class="btn" data-rot="-15">⟲ 15°</button><button type="button" class="btn" data-rot="-5">⟲ 5°</button><input id="lmOri" type="range" min="0" max="359" step="1" aria-label="Bearing the θ = 0° wind comes from"><button type="button" class="btn" data-rot="5">5° ⟳</button><button type="button" class="btn" data-rot="15">15° ⟳</button><b id="lmOriV"></b></div>
+        <div class="orirow"><span>Rotation</span><button type="button" class="btn" data-rot="-15">⟲ 15°</button><button type="button" class="btn" data-rot="-5">⟲ 5°</button><input id="lmOri" type="range" min="0" max="359" step="1" aria-label="Bearing the θ = 0° wind comes from"><button type="button" class="btn" data-rot="5">5° ⟳</button><button type="button" class="btn" data-rot="15">15° ⟳</button><label class="inl"><input id="lmOriN" type="number" step="0.1" min="0" max="360">°</label><b id="lmOriV"></b></div>
+        <div class="orirow"><span>Move</span><button type="button" class="btn" id="lmMove" disabled>✥ Move building</button>
+          <button type="button" class="btn" data-mv="N" disabled>↑ N</button><button type="button" class="btn" data-mv="S" disabled>↓ S</button><button type="button" class="btn" data-mv="W" disabled>← W</button><button type="button" class="btn" data-mv="E" disabled>→ E</button>
+          <label class="inl">step<input id="lmStep" type="number" step="any" min="0" value="1"></label><select id="lmUnit" aria-label="Unit for moving"><option>m</option><option>cm</option><option>mm</option></select></div>
+        <div class="orirow"><span>Moved from the placed point</span><label class="inl">East<input id="lmOffE" type="number" step="any" value="0" disabled><span class="lmU">m</span></label><label class="inl">North<input id="lmOffN" type="number" step="any" value="0" disabled><span class="lmU">m</span></label></div>
         <p class="note" id="lmMsg" role="status" style="font-size:15px"></p>
         <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><p class="note" style="margin:4px 0 0" data-keep="1">The coordinates are always those of the building's reference corner (pink dot): the north-west outside corner, that is, looking east, the nearest corner on the left, where the outside face of the width meets the outside face of the length.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
         <p class="note">The building is drawn to scale (purple). The pink wall is the left long wall, hit by the θ = 0° wind. Turn it with the orientation buttons until it matches the real building, then accept the location. Wind speed and terrain open after that.</p>
@@ -504,22 +511,22 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.15.0"></script>
-<script src="lbm.js?v=0.15.0"></script>
-<script src="app.js?v=0.15.0"></script>
-<script src="loads.js?v=0.15.0"></script>
-<script src="export.js?v=0.15.0"></script>
+<script src="engine.js?v=0.15.1"></script>
+<script src="lbm.js?v=0.15.1"></script>
+<script src="app.js?v=0.15.1"></script>
+<script src="loads.js?v=0.15.1"></script>
+<script src="export.js?v=0.15.1"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.15.0"></script>
-<script src="ai.js?v=0.15.0"></script>
+<script src="site.js?v=0.15.1"></script>
+<script src="ai.js?v=0.15.1"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.15.0"></script>
-<script src="era5.js?v=0.15.0"></script>
-<script src="terrai.js?v=0.15.0"></script>
-<script src="codeai.js?v=0.15.0"></script>
-<script src="ui.js?v=0.15.0"></script>
+<script src="livemap.js?v=0.15.1"></script>
+<script src="era5.js?v=0.15.1"></script>
+<script src="terrai.js?v=0.15.1"></script>
+<script src="codeai.js?v=0.15.1"></script>
+<script src="ui.js?v=0.15.1"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
