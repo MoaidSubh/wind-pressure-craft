@@ -180,7 +180,7 @@ const webSave = {
     if (window.WTProject && await WTProject.saveExport(filename, text)) return 'project'; // into the project folder
     if (window.AndroidApp && AndroidApp.saveText) { AndroidApp.saveText(filename, text); return; }
     const file = new File([text], filename, { type: 'text/plain' });
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
+    if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }

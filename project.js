@@ -155,7 +155,7 @@
   const yes = q => new Promise(r => S.window('Please confirm', [el('p', { text: q })], [['No', () => r(false), 'muted'], ['|'], ['Yes', () => r(true), 'orange']]));
   function askName(title, value, done) {
     const inp = el('input', { type: 'text', value, placeholder: 'e.g. Warehouse Latakia', autocomplete: 'off', 'aria-label': 'Project name' });
-    const note = canFolder() ? 'Next you choose the folder where the project is stored.' : 'This browser cannot keep a folder. When you save, choose where to keep the file (on iPhone: Save to Files).';
+    const note = canFolder() ? 'Next you choose the folder where the project is stored.' : 'This browser cannot keep a folder. When you save, choose where to keep the file (on iPhone and iPad: Save to Files).';
     S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('p', { class: 'projinfo', text: note })], [
       ['Cancel', null, 'muted'], ['|'],
       [canFolder() ? 'Choose folder…' : 'Create', async close => {
@@ -166,6 +166,8 @@
     setTimeout(() => inp.focus(), 50);
   }
 
+  // A fresh load, not a reload: Safari puts back the old form values on a reload, which left fields blank on iPad.
+  function fresh() { const u = new URL(location.href); u.searchParams.set('p', Date.now().toString(36)); location.replace(u.toString()); }
   // Switch the app to a project: write its data, then reload so every page starts from it.
   function start(m, storage, fields, unsaved) {
     tracking = false;
@@ -173,7 +175,7 @@
     Object.entries(storage || {}).forEach(([k, v]) => { if (DATA.includes(k) && typeof v === 'string') ls.set(k, v); });
     try { fields ? sessionStorage.setItem(PEND, JSON.stringify(fields)) : sessionStorage.removeItem(PEND); } catch (e) { /* ignore */ }
     meta = Object.assign(m, { dirty: !!unsaved }); keepMeta();
-    location.reload();
+    fresh();
   }
 
   // ---------- Open ----------
@@ -225,7 +227,7 @@
       if (meta.kind === 'dir') { const h = await getDir(); if (await allowed(h)) { await dirWrite(h, meta.file, text); ok = true; } }
       else if (meta.kind === 'android' && android()) ok = AndroidApp.canWrite && !AndroidApp.canWrite(meta.uri) ? false : AndroidApp.writeInFolder(meta.uri, meta.file, text);
       else { await handOver(meta.file, text); ok = true; }
-    } catch (e) { ok = false; }
+    } catch (e) { if (e && e.name === 'AbortError') return false; ok = false; }
     if (!ok) { await say('Not saved', 'The project folder could not be written. Use Save as… to choose the folder again.', 'err'); return false; }
     setDirty(false); flash(`Saved ${meta.file}`);
     return true;
@@ -247,7 +249,7 @@
   async function handOver(name, text) {
     if (window.AndroidApp && AndroidApp.saveText) { AndroidApp.saveText(name, text); return; }
     const file = new File([text], name, { type: 'application/json' });
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    if (WTProject.ios && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
     const a = el('a', { href: URL.createObjectURL(file), download: name }); document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
@@ -257,7 +259,7 @@
     tracking = false;
     DATA.forEach(k => ls.del(k)); meta = null; keepMeta();
     try { sessionStorage.removeItem(PEND); } catch (e) { /* ignore */ }
-    location.reload();
+    fresh();
   }
 
   // ---------- exports go into the project folder when there is one ----------
@@ -280,15 +282,20 @@
 
   window.WTProject = {
     get name() { return meta ? meta.name : null; }, get dirty() { return dirty; }, get folder() { return meta && meta.kind !== 'none' ? meta.label : null; },
+    ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), // iPad Safari says Macintosh
     menu, save, saveExport, snapshot, newProject: () => guard(newProject), openProject: () => guard(openProject), closeProject: () => guard(closeProject),
     _androidFolder(uri) { const r = folderWait; folderWait = null; if (r) r(uri || null); }
   };
 
   // ---------- after loading: put back the fields the pages do not keep themselves, then start watching for changes ----------
   show();
+  try { const u = new URL(location.href); if (u.searchParams.has('p')) { u.searchParams.delete('p'); history.replaceState(null, '', u.toString()); } } catch (e) { /* ignore */ }
+  const resync = () => document.querySelectorAll('.page [data-src]').forEach(m => { const src = $(m.dataset.src); if (src && m.value !== src.value) m.value = src.value; });
+  resync(); window.addEventListener('pageshow', resync);
   let pend = null; try { pend = JSON.parse(sessionStorage.getItem(PEND) || 'null'); sessionStorage.removeItem(PEND); } catch (e) { pend = null; }
   setTimeout(() => {
     if (pend) applyFields(pend);
+    resync();
     setTimeout(() => { tracking = true; if (meta && meta.dirty && !dirty) setDirty(true); }, 600);
   }, 700);
 })();

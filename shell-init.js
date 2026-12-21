@@ -17,7 +17,7 @@ How to use it
 
 Projects
 Press the 📁 project button at the top. New project: type a name, then choose a folder; the app keeps all your inputs in the file <name>.wasb.json in that folder. Save writes the file again (● means changes not saved), Save as… makes a copy with a new name or folder, Open project reads a project back, and Close project clears the app for the next one. When a project folder is open, exports (.std, .str) are saved in the same folder.
-On a computer (Chrome or Edge) and in the Android app the app writes straight into the folder. On iPhone, Safari cannot keep a folder: Save opens the share sheet, choose Save to Files and the folder you want; Open project lets you pick the file. Keys for AI and Google Maps are never put in a project file.
+On a computer (Chrome or Edge) and in the Android app the app writes straight into the folder. On iPhone and iPad, Safari cannot keep a folder: Save opens the share sheet, choose Save to Files and the folder you want; Open project lets you pick the file. Keys for AI and Google Maps are never put in a project file.
 
 AI
 AI is only used to help find site data (place, terrain, code wind value). Choose the AI in the menu Activate. Without AI the whole app still works: you type these values yourself.
