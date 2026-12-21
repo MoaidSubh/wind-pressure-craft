@@ -64,6 +64,7 @@ function leafletMap() {
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
   const hyb = L.layerGroup([sat, lbl]).addTo(map);
   L.control.layers({ 'Satellite': hyb, 'Streets': osm }, null, { position: 'topright' }).addTo(map);
+  const lowz = () => $('lmap').classList.toggle('lowz', map.getZoom() < 15); map.on('zoomend', lowz); lowz();
   const dot = (c) => L.divIcon({ className: '', html: `<div style="width:18px;height:18px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 0 0 2px ${c}55,0 1px 4px #0008"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
   let pm = null, sm = null;
   map.on('click', e => setPick(e.latlng.lat, e.latlng.lng));
@@ -165,7 +166,13 @@ async function start() {
   if (!M) M = leafletMap();
   $('lmWho').textContent = M.name;
   let first = true;
-  T.onSite = (lat, lng) => { if (!M) return; M.setSite(lat, lng); drawBldg(first); first = false; };
+  T.onSite = (lat, lng) => {
+    if (!M) return;
+    M.setSite(lat, lng);
+    // The blue pick pin and its card follow the site, wherever the site was set from (map, coordinates, AI).
+    if (pick.lat !== lat || pick.lng !== lng) { pick.lat = lat; pick.lng = lng; pick.seq++; M.setPick(lat, lng); $('lmPick').hidden = true; msg(`Site at ${lat.toFixed(5)}, ${lng.toFixed(5)}${S.site.country ? ', ' + esc(S.site.country) : ''}. Drag the blue pin or tap the map to move it.`); }
+    drawBldg(true); first = false;
+  };
   oriUI();
   if (S.site.lat != null) T.onSite(S.site.lat, S.site.lng);
   T.hooks.push(() => { if (T.state.page === 'site' && M) M.resize(); });
