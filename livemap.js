@@ -73,6 +73,12 @@ function leafletMap() {
     setSite(lat, lng) { if (!sm) sm = L.marker([lat, lng], { icon: dot('#ff2e7e'), interactive: false }).addTo(map); else sm.setLatLng([lat, lng]); },
     fly(lat, lng, z) { map.setView([lat, lng], z || Math.max(map.getZoom(), 15)); },
     resize() { map.invalidateSize(); },
+    bldg(poly, wind, labels) {
+      if (!this._b) this._b = L.layerGroup().addTo(map); this._b.clearLayers();
+      L.polygon(poly, { color: '#ffffff', weight: 2, fillColor: '#7048e8', fillOpacity: 0.45, interactive: false }).addTo(this._b);
+      L.polyline(wind, { color: '#ff2e7e', weight: 6, interactive: false }).addTo(this._b);
+      labels.forEach(l => L.marker(l.at, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="blab" style="border-color:${l.c}">${l.t}</div>`, iconSize: [0, 0] }) }).addTo(this._b));
+    },
     async search(q) {
       const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=' + encodeURIComponent(q));
       if (!r.ok) throw new Error('search service answered ' + r.status);
@@ -109,6 +115,13 @@ function googleMap() {
     setSite(lat, lng) { if (!sm) sm = new g.Marker({ map, position: { lat, lng }, icon: sym('#ff2e7e'), clickable: false }); else sm.setPosition({ lat, lng }); },
     fly(lat, lng, z) { map.setCenter({ lat, lng }); map.setZoom(z || Math.max(map.getZoom(), 15)); },
     resize() {},
+    bldg(poly, wind, labels) {
+      (this._b || []).forEach(o => o.setMap(null)); this._b = [];
+      const P = a => a.map(([lat, lng]) => ({ lat, lng }));
+      this._b.push(new g.Polygon({ map, paths: P(poly), strokeColor: '#fff', strokeWeight: 2, fillColor: '#7048e8', fillOpacity: 0.45, clickable: false }));
+      this._b.push(new g.Polyline({ map, path: P(wind), strokeColor: '#ff2e7e', strokeWeight: 6, clickable: false }));
+      labels.forEach(l => this._b.push(new g.Marker({ map, position: { lat: l.at[0], lng: l.at[1] }, icon: { path: g.SymbolPath.CIRCLE, scale: 0 }, label: { text: l.t.replace(/<[^>]+>/g, ''), color: '#fff', fontWeight: '700' }, clickable: false })));
+    },
     search(q) {
       return new Promise((res, rej) => geo.geocode({ address: q }, (r, st) => st === 'OK' ? res(r.slice(0, 6).map(x => ({ name: x.formatted_address, lat: x.geometry.location.lat(), lng: x.geometry.location.lng() }))) : st === 'ZERO_RESULTS' ? res([]) : rej(new Error('Google search: ' + st + (st === 'REQUEST_DENIED' ? ' (turn on the Geocoding API for this key)' : '')))));
     },
@@ -117,6 +130,29 @@ function googleMap() {
     }
   };
 }
+
+// ---------- the building on the map ----------
+// The θ = 0° wind comes from the bearing set in "orient" and hits the left long wall; the long axis (length L) is at 90° to it.
+function drawBldg(fit) {
+  if (!M || S.site.lat == null) return;
+  const B = parseFloat($('B').value) || 30, Lg = parseFloat($('L').value) || 60, o = S.bearing(0) * Math.PI / 180;
+  const lat0 = S.site.lat, lng0 = S.site.lng, k = Math.cos(lat0 * Math.PI / 180);
+  const n = [Math.sin(o), Math.cos(o)], a = [Math.sin(o + Math.PI / 2), Math.cos(o + Math.PI / 2)];
+  const at = (u, v) => [lat0 + (n[1] * u + a[1] * v) / 111320, lng0 + (n[0] * u + a[0] * v) / (111320 * k)]; // u along the θ0 wind side, v along the length
+  const poly = [at(B / 2, -Lg / 2), at(B / 2, Lg / 2), at(-B / 2, Lg / 2), at(-B / 2, -Lg / 2)];
+  const off = Math.max(B, Lg) * 0.25 + 8;
+  const labels = [
+    { at: at(B / 2 + off, 0), t: 'θ 0°', c: '#ff2e7e' }, { at: at(0, Lg / 2 + off), t: 'θ 90°', c: '#ffd400' },
+    { at: at(-B / 2 - off, 0), t: 'θ 180°', c: '#00e5ff' }, { at: at(0, -Lg / 2 - off), t: 'θ 270°', c: '#7dff4d' }];
+  M.bldg(poly, [poly[0], poly[1]], labels);
+  if (fit) M.fly(lat0, lng0, Lg > 120 ? 16 : 17);
+}
+function oriUI() { const v = Math.round(S.bearing(0)); $('lmOri').value = v; $('lmOriV').textContent = v + '° ' + S.comp(v); }
+function setOri(v) { $('orient').value = ((Math.round(v) % 360) + 360) % 360; $('orient').dispatchEvent(new Event('input', { bubbles: true })); }
+$('lmOri').addEventListener('input', () => setOri(+$('lmOri').value));
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setOri(S.bearing(0) + +b.dataset.rot));
+$('orient').addEventListener('input', () => { oriUI(); drawBldg(false); });
+for (const id of ['B', 'L']) $(id).addEventListener('input', () => drawBldg(false));
 
 async function start() {
   if (inSandbox) return; // keep the offline world map inside Claude
@@ -129,7 +165,8 @@ async function start() {
   if (!M) M = leafletMap();
   $('lmWho').textContent = M.name;
   let first = true;
-  T.onSite = (lat, lng) => { if (!M) return; M.setSite(lat, lng); if (first) M.fly(lat, lng, 15); first = false; };
+  T.onSite = (lat, lng) => { if (!M) return; M.setSite(lat, lng); drawBldg(first); first = false; };
+  oriUI();
   if (S.site.lat != null) T.onSite(S.site.lat, S.site.lng);
   T.hooks.push(() => { if (T.state.page === 'site' && M) M.resize(); });
 }

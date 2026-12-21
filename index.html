@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PEB wind tunnel</title>
 <meta name="claude:search" content="An iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
-<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.13.9">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=0.14.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -121,6 +121,9 @@ body.isbusy{cursor:wait}
 .vbox{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg)}.vbox b{font:700 24px "Space Grotesk",sans-serif}.vbox span:last-child{font-size:13px;color:var(--mute)}
 .urow{display:flex;align-items:center;gap:10px;font-weight:600}.useg{display:inline-flex;border:2px solid #e8590c;border-radius:10px;overflow:hidden}.useg button{min-height:40px;min-width:64px;border:0;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer}.useg button[aria-pressed=true]{background:#e8590c;color:#fff}
 #newver{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#06222e;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;font:600 15px Inter,sans-serif;box-shadow:0 6px 24px #0006}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.orirow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-weight:600}.orirow .btn{min-height:40px;padding:0 10px}.orirow input{flex:1;min-width:120px;min-height:32px;padding:0}.orirow b{min-width:64px}
+.blab{transform:translate(-50%,-50%);background:#06222eDD;color:#fff;border:2px solid;border-radius:8px;padding:1px 6px;font:700 12px Inter,sans-serif;white-space:nowrap;width:max-content}
 </style>
 </head>
 <body>
@@ -130,6 +133,16 @@ body.isbusy{cursor:wait}
 </header>
 
 <section class="page" id="pg-home">
+  <div class="limits card grp g-bldg" id="startB" style="max-width:1264px;margin:10px auto 14px">
+    <h2 class="gt">1. Your building</h2>
+    <div class="grid4">
+      <label>Width, span B (m)<input id="sB" type="number" step="0.5" min="6" max="120"></label>
+      <label>Length L (m)<input id="sL" type="number" step="0.5" min="6" max="300"></label>
+      <label>Eave height (m)<input id="sHe" type="number" step="0.1" min="2" max="30"></label>
+      <label>Roof slope (°)<input id="sAl" type="number" step="0.1" min="1" max="45"></label>
+    </div>
+    <p style="margin:12px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">2. Place it on the map →</a></p>
+  </div>
   <div class="hero">
     <div>
       <h2>Wind on a steel shed, from sketch to member loads</h2>
@@ -180,6 +193,7 @@ body.isbusy{cursor:wait}
   <div class="limits card grp g-set" style="max-width:1264px;margin:0 auto 14px">
     <h2 class="gt">Version <span class="appver"></span></h2>
     <ul>
+      <li>v0.14.0: the Start page begins with your building (width, length, eave height, roof slope), kept on this device. On the Site map the building is drawn to scale on the pin, with the θ = 0° wall in pink and the four wind directions labelled; turn it with the orientation buttons or slider, and the wind directions and terrain sectors follow.</li>
       <li>v0.13.9: for any country without a built-in code (Russia, for example), the app offers <b>Find the wind code of the country with AI</b>: the AI finds the official national wind code, reads the site's region or city and fills in the value with sources. Codes that give a wind pressure are turned into a speed.</li>
       <li>v0.13.8: the code list option now reads "Other code: insert the correct official or custom code name".</li>
       <li>v0.13.7: the app now always loads its newest version when opened with internet (no more old copies from Safari's cache); it still opens offline from the saved copy.</li>
@@ -229,6 +243,8 @@ body.isbusy{cursor:wait}
         <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
         <div id="lmRes"></div>
         <div id="lmap"></div>
+        <div class="orirow"><span>Building orientation</span><button type="button" class="btn" data-rot="-15">⟲ 15°</button><button type="button" class="btn" data-rot="-5">⟲ 5°</button><input id="lmOri" type="range" min="0" max="359" step="1" aria-label="Bearing the θ = 0° wind comes from"><button type="button" class="btn" data-rot="5">5° ⟳</button><button type="button" class="btn" data-rot="15">15° ⟳</button><b id="lmOriV"></b></div>
+        <p class="note" style="margin:2px 0 0">The building (purple) sits on the site pin, to scale. The pink wall is the left long wall, hit by the θ = 0° wind. Turn it until it matches the real building.</p>
         <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn" id="lmUse" disabled>Use this point</button><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
         <p class="note" id="lmMsg" role="status">Search for the place or tap the map. Drag the blue pin to adjust, then press <b>Use this point</b> to fill in the coordinates, altitude and country.</p>
         <p class="note" style="margin:0">Map: <span id="lmWho"></span>. Altitude comes from the map service's terrain model (about ±5 to 10 m): check it against a survey for final design.</p>
@@ -507,22 +523,22 @@ body.isbusy{cursor:wait}
     </div>
   </div>
 </section>
-<script src="engine.js?v=0.13.9"></script>
-<script src="lbm.js?v=0.13.9"></script>
-<script src="app.js?v=0.13.9"></script>
-<script src="loads.js?v=0.13.9"></script>
-<script src="export.js?v=0.13.9"></script>
+<script src="engine.js?v=0.14.0"></script>
+<script src="lbm.js?v=0.14.0"></script>
+<script src="app.js?v=0.14.0"></script>
+<script src="loads.js?v=0.14.0"></script>
+<script src="export.js?v=0.14.0"></script>
 <script src="lib/d3-array.min.js"></script>
 <script src="lib/d3-geo.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
-<script src="site.js?v=0.13.9"></script>
-<script src="ai.js?v=0.13.9"></script>
+<script src="site.js?v=0.14.0"></script>
+<script src="ai.js?v=0.14.0"></script>
 <script src="lib/leaflet/leaflet.js"></script>
-<script src="livemap.js?v=0.13.9"></script>
-<script src="era5.js?v=0.13.9"></script>
-<script src="terrai.js?v=0.13.9"></script>
-<script src="codeai.js?v=0.13.9"></script>
-<script src="ui.js?v=0.13.9"></script>
+<script src="livemap.js?v=0.14.0"></script>
+<script src="era5.js?v=0.14.0"></script>
+<script src="terrai.js?v=0.14.0"></script>
+<script src="codeai.js?v=0.14.0"></script>
+<script src="ui.js?v=0.14.0"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

@@ -13,6 +13,18 @@ T.busy = p => { on(); return Promise.resolve(p).finally(off); };
 const f0 = window.fetch.bind(window);
 window.fetch = (...a) => T.busy(f0(...a)); // search, altitude, weather record, AI
 
+// ---------- building dimensions on the Start page, mirrored with the Pressures form and kept on this device ----------
+{
+  const $ = id => document.getElementById(id), pairs = [['sB', 'B'], ['sL', 'L'], ['sHe', 'he'], ['sAl', 'alpha']];
+  try { const b = JSON.parse(localStorage.getItem('wt-bldg') || 'null'); if (b) { pairs.forEach(([, id]) => { if (b[id] != null) $(id).value = b[id]; }); T.update(); } } catch (e) {}
+  const keep = () => { try { localStorage.setItem('wt-bldg', JSON.stringify(Object.fromEntries(pairs.map(([, id]) => [id, $(id).value])))); } catch (e) {} };
+  pairs.forEach(([s, id]) => {
+    $(s).value = $(id).value;
+    $(s).addEventListener('input', () => { $(id).value = $(s).value; $(id).dispatchEvent(new Event('input', { bubbles: true })); keep(); });
+    $(id).addEventListener('input', () => { if ($(s).value !== $(id).value) $(s).value = $(id).value; keep(); });
+  });
+}
+
 // ---------- new version check (GitHub Pages caches pages for about 10 minutes) ----------
 async function checkVersion() {
   try {
