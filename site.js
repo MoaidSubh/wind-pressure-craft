@@ -110,11 +110,18 @@ function setSite(lat, lng) {
   site.lat = lat; site.lng = lng;
   const f = features.find(f => d3.geoContains(f, [lng, lat]));
   site.country = f ? f.properties.name : null;
+  // A new country starts a fresh code entry.
+  if (site.lastCountry !== undefined && site.lastCountry !== site.country) {
+    for (const id of ['cname', 'gust']) { delete $(id).dataset.touched; $(id).value = ''; }
+    if ($('cAiOut')) $('cAiOut').innerHTML = '';
+  }
+  site.lastCountry = site.country;
   $('lat').value = lat.toFixed(6); $('lng').value = lng.toFixed(6);
   $('gmap').href = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`; $('gmap').hidden = false;
   $('country').textContent = site.country || 'Sea or unknown country';
   if (site.country && NA[site.country]) $('na').value = site.country; else if (/United States/.test(site.country || '')) $('na').value = 'asce'; else $('na').value = 'other';
-  if (SUG[site.country] && !$('cname').dataset.touched) $('cname').value = SUG[site.country].ref;
+  if (!$('cname').dataset.touched) $('cname').value = SUG[site.country] ? SUG[site.country].ref : '';
+  if (T.codeAiUI) T.codeAiUI();
   $('asLink').href = `https://ascehazardtool.org/`;
   if (SUG[site.country] && !$('gust').dataset.touched) { $('gust').value = r1(SUG[site.country].v); $('gtype').value = SUG[site.country].type; }
   naUI(); mark(); save(); tSug = null; $('tSugOut').innerHTML = ''; document.querySelectorAll('#terrCard .tsug').forEach(e => e.remove());
@@ -158,7 +165,8 @@ function calcV() {
     else how = 'Read V for the site from the ASCE 7 wind map (or the ASCE Hazard Tool) and type it in.';
   } else if (!c) {
     const sg = SUG[site.country], x = +inV('gust').toFixed(3), gt = $('gtype').value;
-    $('sugBox').hidden = !sg;
+    $('sugBox').hidden = !sg && !site.country;
+    if (!sg && site.country) $('sugBox').innerHTML = `No wind code of ${site.country} is built into the app. Tap <b>Find the wind code of ${site.country} with AI</b>, or type the code name and its value.`;
     if (sg) $('sugBox').innerHTML = `No ${site.country} code value is built into the app, so the box below starts with an estimate of ${showV(sg.v)} (${sg.type === 'gust' ? '3-second gust' : '10-minute mean'}) from neighbouring codes. Replace it with the value from your code. <details><summary>Where the estimate comes from</summary>${sg.ref}. ${sg.basis}</details>`;
     if (x > 0 && gt === 'gust') { v = x / 1.43; how = `3-second gust ${x} m/s ÷ 1.43 (gust to 10-minute mean, open terrain) = ${v.toFixed(2)} m/s.`; }
     else if (x > 0) { v = x; how = `10-minute mean basic wind velocity v<sub>b,0</sub> = ${x} m/s from the local code.`; }
@@ -216,7 +224,7 @@ $('apply').onclick = () => {
   $('applyMsg').textContent = `Applied: v_b,0 = ${showV(v)}${unit === 'kmh' ? ' (' + v.toFixed(2) + ' m/s)' : ''}, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
   save();
 };
-function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, asV: $('asV').value, asU: $('asU').value, asR: $('asR').value, cname: $('cname').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
+function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, cc: site.country, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, asV: $('asV').value, asU: $('asU').value, asR: $('asR').value, cname: $('cname').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
 function restore() {
   let s; try { s = JSON.parse(localStorage.getItem('wt-site') || 'null'); } catch (e) {}
   if (!s) { naUI(); return; }
@@ -226,6 +234,7 @@ function restore() {
   if (s.gust) $('gust').dataset.touched = 1;
   if (s.cname) $('cname').dataset.touched = 1;
   orientUI();
+  site.lastCountry = s.cc;
   if (s.lat != null) { setSite(s.lat, s.lng); requestAnimationFrame(() => centerOn(3)); }
   T.update();
 }
