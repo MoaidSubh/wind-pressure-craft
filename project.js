@@ -79,7 +79,7 @@
   function snapshot(fields) {
     const storage = {};
     if (!fields) DATA.forEach(k => { const v = ls.get(k); if (v != null) storage[k] = v; });
-    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', saved: new Date().toISOString(), storage, fields: fields || readFields() };
+    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', location: meta ? meta.label || '' : '', saved: new Date().toISOString(), storage, fields: fields || readFields() };
   }
   function applyFields(f) {
     let n = 0;
@@ -124,17 +124,17 @@
     b.textContent = '';
     const f = (k, v, cls) => el('div', { class: 'pf' }, el('span', { class: 'pk', text: k }), el('span', { class: 'pv' + (cls ? ' ' + cls : ''), text: v }));
     if (!meta) {
-      b.append(el('div', { class: 'pt', text: 'Project: none open' }), f('Your work', 'kept on this device only'), S.button('Open Project manager', menu));
+      b.append(el('div', { class: 'pt', text: 'Project: none open' }), f('Your work', 'kept on this device only. Use the Project manager button above.'));
       return;
     }
-    const where = meta.kind === 'none' ? (WTProject.ios ? 'Files app, where you saved it' : 'Downloads, or where you saved it') : (meta.label || 'chosen folder');
+    const where = meta.label || (meta.kind === 'none' ? (WTProject.ios ? 'Files app (folder not typed)' : 'Downloads, or where you saved it') : 'chosen folder');
     b.append(el('div', { class: 'pt', text: 'Project: ' + meta.name }), f('File', meta.file), f('Location', where),
       f('Status', dirty ? 'changes not saved' : (meta.saved ? 'saved ' + new Date(meta.saved).toLocaleString() : 'saved'), dirty ? 'warn' : ''));
   }
   pbtn.onclick = menu;
 
   function menu() {
-    const where = meta ? (meta.kind === 'none' ? 'No folder: Save gives you the file to keep (Files or Downloads).' : 'Folder: ' + (meta.label || 'chosen folder')) : 'Work is kept on this device only until you make a project.';
+    const where = meta ? ('Location: ' + (meta.label || 'not typed') + (meta.kind === 'none' ? '. Save opens the share sheet: Save to Files, same folder.' : '. Save writes into this folder.')) : 'Work is kept on this device only until you make a project.';
     const body = [el('p', { class: 'projinfo', text: meta ? `Project: ${meta.name}${dirty ? ' (changes not saved)' : ''}` : 'No project is open.' }), el('p', { class: 'projinfo', text: where })];
     const acts = [['New project', () => { guard(newProject); }], ['Open project', () => { guard(openProject); }]];
     if (meta) acts.push(['Save', () => { save(false); }, 'orange'], ['Save as…', () => { save(true); }, 'muted'], ['Close project', () => { guard(closeProject); }, 'dark']);
@@ -151,30 +151,34 @@
   }
 
   // ---------- New ----------
-  function newProject() { askName('New project', '', async (name, close) => {
+  function newProject() { askName('New project', '', async (name, close, path) => {
     const f = await chooseFolder();
     if (!f) return true; // folder picker cancelled: stay in the window
-    const file = safe(name) + EXT, text = JSON.stringify(snapshotFor(name, defaultFields()), null, 1);
+    if (path) f.label = path;
+    const file = safe(name) + EXT, text = JSON.stringify(Object.assign(snapshotFor(name, defaultFields()), { location: f.label }), null, 1);
     if (f.kind === 'dir') {
       try { if (!(await f.dir.getFileHandle(file).then(() => true, () => false)) || await yes(`${file} is already in this folder. Replace it?`)) await dirWrite(f.dir, file, text); else return true; await putDir(f.dir); }
       catch (e) { await say('Not saved', 'The app could not write in this folder. Choose another folder.\n\n' + e.message, 'err'); return true; }
     } else if (f.kind === 'android') {
       if (!AndroidApp.writeInFolder(f.uri, file, text)) { await say('Not saved', 'The app could not write in this folder. Choose another folder.', 'err'); return true; }
+    } else {
+      try { await handOver(file, text); } catch (e) { return true; } // share sheet closed without saving
     }
     close();
-    start({ name, file, kind: f.kind, uri: f.uri, label: f.label }, {}, null, f.kind === 'none');
+    start({ name, file, kind: f.kind, uri: f.uri, label: f.label, saved: new Date().toISOString() }, {}, null, false);
   }); }
   function snapshotFor(name, fields) { const s = snapshot(fields); s.name = name; return s; }
   const yes = q => new Promise(r => S.window('Please confirm', [el('p', { text: q })], [['No', () => r(false), 'muted'], ['|'], ['Yes', () => r(true), 'orange']]));
   function askName(title, value, done) {
     const inp = el('input', { type: 'text', value, placeholder: 'e.g. Warehouse Latakia', autocomplete: 'off', 'aria-label': 'Project name' });
-    const note = canFolder() ? 'Next you choose the folder where the project is stored.' : 'This browser cannot keep a folder. When you save, choose where to keep the file (on iPhone and iPad: Save to Files).';
-    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('p', { class: 'projinfo', text: note })], [
+    const loc = el('input', { type: 'text', value: meta && meta.label ? meta.label : '', placeholder: canFolder() ? 'filled in from the folder you choose' : 'e.g. iCloud Drive/Projects/Wind', autocomplete: 'off', 'aria-label': 'Folder location' });
+    const note = canFolder() ? 'Next you choose the folder where the project is stored. Its name is written under Location; you can type the full path here instead.' : 'Safari on iPhone and iPad cannot write into a folder by itself. Next the share sheet opens: tap Save to Files and choose the folder. Type that folder here so the app can show it under Location.';
+    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('label', { class: 'projlab', text: 'Folder location (text)' }, loc), el('p', { class: 'projinfo', text: note })], [
       ['Cancel', null, 'muted'], ['|'],
-      [canFolder() ? 'Choose folder…' : 'Create', async close => {
+      [canFolder() ? 'Choose folder…' : 'Save to Files…', async close => {
         const n = inp.value.trim();
         if (!n) { inp.focus(); inp.placeholder = 'Type a name first'; return true; }
-        return done(n, close);
+        return done(n, close, loc.value.trim());
       }, 'orange']]);
     setTimeout(() => inp.focus(), 50);
   }
@@ -216,7 +220,7 @@
         const p = parse(text);
         if (!p) return say('Cannot open', `${n} is not a project file of this app.`, 'err');
         if (f.kind === 'dir') await putDir(f.dir);
-        start({ name: p.name || n.replace(EXT, ''), saved: p.saved, file: n, kind: f.kind, uri: f.uri, label: f.label }, p.storage, p.fields, false);
+        start({ name: p.name || n.replace(EXT, ''), saved: p.saved, file: n, kind: f.kind, uri: f.uri, label: p.location && p.location.endsWith(f.label) ? p.location : f.label }, p.storage, p.fields, false);
       };
       if (names.length === 1) return go(names[0]);
       let d = null;
@@ -230,7 +234,7 @@
       if (!file) return;
       const p = parse(await file.text().catch(() => null));
       if (!p) return say('Cannot open', `${file.name} is not a project file of this app.`, 'err');
-      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: '' }, p.storage, p.fields, false);
+      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: p.location || '' }, p.storage, p.fields, false);
     };
     document.body.append(inp); inp.click();
   }
@@ -252,9 +256,10 @@
     meta.saved = new Date().toISOString(); keepMeta(); setDirty(false); flash(`Saved ${meta.file}`);
     return true;
   }
-  function saveAs() { return new Promise(res => askName(meta ? 'Save project as' : 'Save as project', meta ? meta.name : '', async (name, close) => {
+  function saveAs() { return new Promise(res => askName(meta ? 'Save project as' : 'Save as project', meta ? meta.name : '', async (name, close, path) => {
     const f = await chooseFolder();
     if (!f) return true;
+    if (path && (f.kind === 'none' || !meta || path !== meta.label)) f.label = path;
     const file = safe(name) + EXT, prev = meta;
     meta = { name, file, kind: f.kind, uri: f.uri, label: f.label, dirty }; // the new name goes into the file
     const text = JSON.stringify(snapshot(), null, 1);
