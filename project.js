@@ -22,6 +22,7 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
   };
   let meta = (() => { try { return JSON.parse(ls.get(META) || 'null'); } catch (e) { return null; } })();
+  if (meta && meta.kind === 'none' && meta.label && !meta.files) { meta.files = meta.label; meta.label = ''; } // v1.4.3 kept the typed path in label
   const keepMeta = () => meta ? ls.set(META, JSON.stringify(meta)) : ls.del(META);
 
   // ---------- where files can go ----------
@@ -32,11 +33,20 @@
 
   // Desktop: the folder handle is kept in IndexedDB so Save works after a reload.
   const idb = (mode, fn) => new Promise((res, rej) => {
-    const r = indexedDB.open('wt-project', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('h');
+    const r = indexedDB.open('wt-project', 2);
+    r.onupgradeneeded = () => { ['h', 'lib'].forEach(n => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
     r.onerror = () => rej(r.error);
-    r.onsuccess = () => { const tx = r.result.transaction('h', mode), q = fn(tx.objectStore('h')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
+    r.onsuccess = () => { const st = fn.st || 'h', tx = r.result.transaction(st, mode), q = fn(tx.objectStore(st)); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
   });
+  // iPhone/iPad and other browsers without folder access: projects live in the app's own storage on this device
+  // (Save is silent); "Copy to Files" puts a copy in the Files app.
+  const inLib = fn => Object.assign(fn, { st: 'lib' });
+  const libPut = (n, t) => idb('readwrite', inLib(s => s.put(t, n)));
+  const libGet = n => idb('readonly', inLib(s => s.get(n)));
+  const libList = () => idb('readonly', inLib(s => s.getAllKeys())).catch(() => []);
+  const libDel = n => idb('readwrite', inLib(s => s.delete(n)));
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* ignore */ }
+  const LIBNAME = () => (WTProject.ios ? (/iPad|Macintosh/.test(navigator.userAgent) ? 'This iPad' : 'This iPhone') : 'This device') + ' › app storage';
   const putDir = h => idb('readwrite', s => s.put(h, 'dir'));
   const getDir = () => idb('readonly', s => s.get('dir')).catch(() => null);
   async function allowed(h) {
@@ -79,7 +89,7 @@
   function snapshot(fields) {
     const storage = {};
     if (!fields) DATA.forEach(k => { const v = ls.get(k); if (v != null) storage[k] = v; });
-    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', location: meta ? meta.label || '' : '', saved: new Date().toISOString(), storage, fields: fields || readFields() };
+    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', location: meta ? (meta.kind === 'none' ? meta.files || '' : meta.label || '') : '', saved: new Date().toISOString(), storage, fields: fields || readFields() };
   }
   function applyFields(f) {
     let n = 0;
@@ -127,17 +137,22 @@
       b.append(el('div', { class: 'pt', text: 'Project: none open' }), f('Your work', 'kept on this device only. Use the Project manager button above.'));
       return;
     }
-    const where = meta.label || (meta.kind === 'none' ? (WTProject.ios ? 'Files app (folder not typed)' : 'Downloads, or where you saved it') : 'chosen folder');
-    b.append(el('div', { class: 'pt', text: 'Project: ' + meta.name }), f('File', meta.file), f('Location', where),
+    const loc = el('input', { type: 'text', class: 'projpath', value: (meta.kind === 'none' ? meta.files : meta.label) || '', placeholder: meta.kind === 'none' ? 'type the Files folder, e.g. iCloud Drive/Projects/Wind' : 'folder path', 'aria-label': 'Folder path' });
+    loc.addEventListener('change', () => { const v = loc.value.trim(); if (meta.kind === 'none') meta.files = v; else meta.label = v || meta.label; keepMeta(); setDirty(true); });
+    const lf = el('div', { class: 'pf pl' }, el('span', { class: 'pk', text: 'Location' }));
+    if (meta.kind === 'none') lf.append(el('span', { class: 'pv', text: LIBNAME() }), el('span', { class: 'pk', text: 'Copy in Files (folder path):' }));
+    lf.append(loc);
+    b.append(el('div', { class: 'pt', text: 'Project: ' + meta.name }), f('File', meta.file), lf,
       f('Status', dirty ? 'changes not saved' : (meta.saved ? 'saved ' + new Date(meta.saved).toLocaleString() : 'saved'), dirty ? 'warn' : ''));
   }
   pbtn.onclick = menu;
 
   function menu() {
-    const where = meta ? ('Location: ' + (meta.label || 'not typed') + (meta.kind === 'none' ? '. Save opens the share sheet: Save to Files, same folder.' : '. Save writes into this folder.')) : 'Work is kept on this device only until you make a project.';
+    const where = meta ? (meta.kind === 'none' ? `Location: ${LIBNAME()}. Save keeps it there at once. Copy to Files puts a copy in ${meta.files || 'a Files folder'}.` : `Location: ${meta.label || 'chosen folder'}. Save writes into this folder.`) : 'Work is kept on this device only until you make a project.';
     const body = [el('p', { class: 'projinfo', text: meta ? `Project: ${meta.name}${dirty ? ' (changes not saved)' : ''}` : 'No project is open.' }), el('p', { class: 'projinfo', text: where })];
     const acts = [['New project', () => { guard(newProject); }], ['Open project', () => { guard(openProject); }]];
     if (meta) acts.push(['Save', () => { save(false); }, 'orange'], ['Save as…', () => { save(true); }, 'muted'], ['Close project', () => { guard(closeProject); }, 'dark']);
+    if (meta && meta.kind === 'none') acts.push(['Copy to Files…', () => { copyToFiles(); }, 'green']);
     else acts.push(['Save as project…', () => { save(true); }, 'orange']);
     acts.push(['|'], ['Cancel', null, 'muted']);
     S.window('Project', body, acts);
@@ -154,7 +169,7 @@
   function newProject() { askName('New project', '', async (name, close, path) => {
     const f = await chooseFolder();
     if (!f) return true; // folder picker cancelled: stay in the window
-    if (path) f.label = path;
+    if (path && f.kind !== 'none') f.label = path;
     const file = safe(name) + EXT, text = JSON.stringify(Object.assign(snapshotFor(name, defaultFields()), { location: f.label }), null, 1);
     if (f.kind === 'dir') {
       try { if (!(await f.dir.getFileHandle(file).then(() => true, () => false)) || await yes(`${file} is already in this folder. Replace it?`)) await dirWrite(f.dir, file, text); else return true; await putDir(f.dir); }
@@ -162,20 +177,21 @@
     } else if (f.kind === 'android') {
       if (!AndroidApp.writeInFolder(f.uri, file, text)) { await say('Not saved', 'The app could not write in this folder. Choose another folder.', 'err'); return true; }
     } else {
-      try { await handOver(file, text); } catch (e) { return true; } // share sheet closed without saving
+      try { await handOver(file, text); } catch (e) { /* no copy in Files: the app storage still has it */ }
+      try { await libPut(file, text); } catch (e) { await say('Not saved', 'The app could not keep the project on this device.\n\n' + e.message, 'err'); return true; }
     }
     close();
-    start({ name, file, kind: f.kind, uri: f.uri, label: f.label, saved: new Date().toISOString() }, {}, null, false);
+    start({ name, file, kind: f.kind, uri: f.uri, label: f.label, files: f.kind === 'none' ? path : undefined, saved: new Date().toISOString() }, {}, null, false);
   }); }
   function snapshotFor(name, fields) { const s = snapshot(fields); s.name = name; return s; }
   const yes = q => new Promise(r => S.window('Please confirm', [el('p', { text: q })], [['No', () => r(false), 'muted'], ['|'], ['Yes', () => r(true), 'orange']]));
   function askName(title, value, done) {
     const inp = el('input', { type: 'text', value, placeholder: 'e.g. Warehouse Latakia', autocomplete: 'off', 'aria-label': 'Project name' });
-    const loc = el('input', { type: 'text', value: meta && meta.label ? meta.label : '', placeholder: canFolder() ? 'filled in from the folder you choose' : 'e.g. iCloud Drive/Projects/Wind', autocomplete: 'off', 'aria-label': 'Folder location' });
-    const note = canFolder() ? 'Next you choose the folder where the project is stored. Its name is written under Location; you can type the full path here instead.' : 'Safari on iPhone and iPad cannot write into a folder by itself. Next the share sheet opens: tap Save to Files and choose the folder. Type that folder here so the app can show it under Location.';
-    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('label', { class: 'projlab', text: 'Folder location (text)' }, loc), el('p', { class: 'projinfo', text: note })], [
+    const loc = el('input', { type: 'text', value: meta ? ((meta.kind === 'none' ? meta.files : meta.label) || '') : '', placeholder: canFolder() ? 'filled in from the folder you choose' : 'e.g. iCloud Drive/Projects/Wind', autocomplete: 'off', 'aria-label': 'Folder location' });
+    const note = canFolder() ? 'Next you choose the folder where the project is stored. Its name is written under Location; you can type the full path here instead.' : 'The project is kept in the app on this device, so Save works at once with no questions. A copy goes to the Files app too: when the share sheet opens, tap Save to Files and choose the folder you typed here. Later, Project manager › Copy to Files makes a new copy.';
+    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('label', { class: 'projlab', text: canFolder() ? 'Folder location (text)' : 'Files folder for the copy (text)' }, loc), el('p', { class: 'projinfo', text: note })], [
       ['Cancel', null, 'muted'], ['|'],
-      [canFolder() ? 'Choose folder…' : 'Save to Files…', async close => {
+      [canFolder() ? 'Choose folder…' : 'OK', async close => {
         const n = inp.value.trim();
         if (!n) { inp.focus(); inp.placeholder = 'Type a name first'; return true; }
         return done(n, close, loc.value.trim());
@@ -198,6 +214,7 @@
   // ---------- Open ----------
   function openProject() {
     const folder = canFolder();
+    if (!folder) return doOpen();
     S.window('Open project', [
       el('p', { class: 'projinfo', text: 'A project is one file whose name ends with:' }), el('div', { class: 'projext', text: EXT }),
       el('p', { class: 'projinfo', text: folder ? 'Choose the folder that holds it. The app finds the project files in that folder.' : 'Find this file and tap it. On iPhone and iPad look in the Files app, in the folder where you saved it (Browse, then the folder).' })
@@ -227,14 +244,28 @@
       d = S.window('Choose the project', [el('p', { class: 'projinfo', text: `Folder: ${f.label}` }), el('div', { class: 'projlist' }, ...names.map(n => S.button(n.replace(EXT, ''), () => { d.close(); go(n); })))], [['Cancel', null, 'muted']]);
       return;
     }
-    // No folder access: pick the project file itself.
+    // No folder access: the projects kept in the app on this device, or a file from Files.
+    const names = (await libList()).filter(n => String(n).endsWith(EXT)).sort();
+    let d = null;
+    const pickFile = () => { d.close(); fromFiles(); };
+    d = S.window('Open project', [
+      el('p', { class: 'projinfo', text: names.length ? 'Projects kept in the app on ' + LIBNAME().split(' › ')[0].toLowerCase() + ':' : 'No project is kept in the app on this device yet.' }),
+      el('div', { class: 'projlist' }, ...names.map(n => S.button(n.replace(EXT, ''), async () => {
+        d.close(); const p = parse(await libGet(n).catch(() => null));
+        if (!p) return say('Cannot open', `${n} could not be read.`, 'err');
+        start({ name: p.name || n.replace(EXT, ''), saved: p.saved, file: n, kind: 'none', label: '', files: p.location || '' }, p.storage, p.fields, false);
+      })))
+    ], [['Cancel', null, 'muted'], ['|'], ['From Files (' + EXT + ')…', () => { pickFile(); return true; }, 'orange']]);
+  }
+  function fromFiles() {
     const inp = el('input', { type: 'file', accept: '.json,application/json', style: 'display:none' });
     inp.onchange = async () => {
       const file = inp.files && inp.files[0]; inp.remove();
       if (!file) return;
       const p = parse(await file.text().catch(() => null));
       if (!p) return say('Cannot open', `${file.name} is not a project file of this app.`, 'err');
-      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: p.location || '' }, p.storage, p.fields, false);
+      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: '', files: p.location || '' }, p.storage, p.fields, false);
+      try { await libPut(file.name, JSON.stringify(p, null, 1)); } catch (e) { /* ignore */ }
     };
     document.body.append(inp); inp.click();
   }
@@ -250,7 +281,7 @@
     try {
       if (meta.kind === 'dir') { const h = await getDir(); if (await allowed(h)) { await dirWrite(h, meta.file, text); ok = true; } }
       else if (meta.kind === 'android' && android()) ok = AndroidApp.canWrite && !AndroidApp.canWrite(meta.uri) ? false : AndroidApp.writeInFolder(meta.uri, meta.file, text);
-      else { await handOver(meta.file, text); ok = true; }
+      else { await libPut(meta.file, text); ok = true; }
     } catch (e) { if (e && e.name === 'AbortError') return false; ok = false; }
     if (!ok) { await say('Not saved', 'The project folder could not be written. Use Save as… to choose the folder again.', 'err'); return false; }
     meta.saved = new Date().toISOString(); keepMeta(); setDirty(false); flash(`Saved ${meta.file}`);
@@ -259,14 +290,14 @@
   function saveAs() { return new Promise(res => askName(meta ? 'Save project as' : 'Save as project', meta ? meta.name : '', async (name, close, path) => {
     const f = await chooseFolder();
     if (!f) return true;
-    if (path && (f.kind === 'none' || !meta || path !== meta.label)) f.label = path;
+    if (path && f.kind !== 'none' && (!meta || path !== meta.label)) f.label = path;
     const file = safe(name) + EXT, prev = meta;
     meta = { name, file, kind: f.kind, uri: f.uri, label: f.label, dirty }; // the new name goes into the file
     const text = JSON.stringify(snapshot(), null, 1);
     try {
       if (f.kind === 'dir') { await dirWrite(f.dir, file, text); await putDir(f.dir); }
       else if (f.kind === 'android') { if (!AndroidApp.writeInFolder(f.uri, file, text)) throw new Error('write'); }
-      else await handOver(file, text);
+      else { await libPut(file, text); meta.files = path || meta.files; }
     } catch (e) { meta = prev; await say('Not saved', 'The app could not write in this folder. Choose another folder.', 'err'); return true; }
     meta.saved = new Date().toISOString(); keepMeta(); setDirty(false); close(); flash(`Saved ${file}`); res(true);
   })); }
@@ -277,6 +308,12 @@
     if (WTProject.ios && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
     const a = el('a', { href: URL.createObjectURL(file), download: name }); document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+
+  // A copy of the project file in the Files app (iPhone/iPad) or Downloads; the share sheet needs the tap, so this is its own button.
+  async function copyToFiles() {
+    if (dirty) await save(false);
+    try { await handOver(meta.file, JSON.stringify(snapshot(), null, 1)); flash('Copy handed to Files'); } catch (e) { /* closed */ }
   }
 
   // ---------- Close ----------
