@@ -63,6 +63,16 @@
   let folderWait = null;
   const pickAndroid = () => new Promise(res => { folderWait = res; AndroidApp.pickFolder(); });
 
+  // The folder path as text, read from the Android folder address (e.g. primary:Documents/Wind -> Phone storage/Documents/Wind).
+  function androidPath(uri) {
+    try {
+      const id = decodeURIComponent(String(uri).split('/tree/')[1] || '').split('/document/')[0];
+      const [vol, rest] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+      if (/externalstorage/.test(uri)) return (vol === 'primary' ? 'Phone storage' : 'SD card ' + vol) + (rest ? '/' + rest : '');
+      if (/downloads/.test(uri)) return 'Downloads' + (rest && !/^\d+$/.test(rest) ? '/' + rest : '');
+    } catch (e) { /* fall through */ }
+    return AndroidApp.folderName ? AndroidApp.folderName(uri) : 'chosen folder';
+  }
   async function chooseFolder() { // -> {kind, dir?, uri?, label} or null when cancelled
     if (desktop()) {
       try { const h = await showDirectoryPicker({ id: 'wt-project', mode: 'readwrite' }); return { kind: 'dir', dir: h, label: h.name }; }
@@ -70,7 +80,7 @@
     }
     if (android()) {
       const uri = await pickAndroid();
-      return uri ? { kind: 'android', uri, label: AndroidApp.folderName ? AndroidApp.folderName(uri) : 'chosen folder' } : null;
+      return uri ? { kind: 'android', uri, label: androidPath(uri) } : null;
     }
     return { kind: 'none', label: '' };
   }
@@ -89,7 +99,7 @@
   function snapshot(fields) {
     const storage = {};
     if (!fields) DATA.forEach(k => { const v = ls.get(k); if (v != null) storage[k] = v; });
-    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', location: meta ? (meta.kind === 'none' ? meta.files || '' : meta.label || '') : '', saved: new Date().toISOString(), storage, fields: fields || readFields() };
+    return { format: FORMAT, appVersion: T.version || '', name: meta ? meta.name : 'Untitled', location: meta ? (meta.kind === 'none' ? LIBNAME() : meta.label || '') : '', copied: meta ? meta.copied : undefined, saved: new Date().toISOString(), storage, fields: fields || readFields() };
   }
   function applyFields(f) {
     let n = 0;
@@ -137,18 +147,19 @@
       b.append(el('div', { class: 'pt', text: 'Project: none open' }), f('Your work', 'kept on this device only. Use the Project manager button above.'));
       return;
     }
-    const loc = el('input', { type: 'text', class: 'projpath', value: (meta.kind === 'none' ? meta.files : meta.label) || '', placeholder: meta.kind === 'none' ? 'type the Files folder, e.g. iCloud Drive/Projects/Wind' : 'folder path', 'aria-label': 'Folder path' });
-    loc.addEventListener('change', () => { const v = loc.value.trim(); if (meta.kind === 'none') meta.files = v; else meta.label = v || meta.label; keepMeta(); setDirty(true); });
     const lf = el('div', { class: 'pf pl' }, el('span', { class: 'pk', text: 'Location' }));
-    if (meta.kind === 'none') lf.append(el('span', { class: 'pv', text: LIBNAME() }), el('span', { class: 'pk', text: 'Copy in Files (folder path):' }));
-    lf.append(loc);
+    if (meta.kind === 'none') {
+      lf.append(el('span', { class: 'pv', text: LIBNAME() + ' › ' + meta.file }));
+      if (meta.from) lf.append(el('span', { class: 'pk', text: 'Opened from Files: ' + meta.from }));
+      lf.append(el('span', { class: 'pk', text: meta.copied ? 'Last copy to Files: ' + new Date(meta.copied).toLocaleString() : 'No copy in Files yet (Project manager › Copy to Files)' }));
+    } else lf.append(el('span', { class: 'pv', text: (meta.kind === 'dir' ? 'Computer folder: ' : '') + (meta.label || 'chosen folder') + ' › ' + meta.file }));
     b.append(el('div', { class: 'pt', text: 'Project: ' + meta.name }), f('File', meta.file), lf,
       f('Status', dirty ? 'changes not saved' : (meta.saved ? 'saved ' + new Date(meta.saved).toLocaleString() : 'saved'), dirty ? 'warn' : ''));
   }
   pbtn.onclick = menu;
 
   function menu() {
-    const where = meta ? (meta.kind === 'none' ? `Location: ${LIBNAME()}. Save keeps it there at once. Copy to Files puts a copy in ${meta.files || 'a Files folder'}.` : `Location: ${meta.label || 'chosen folder'}. Save writes into this folder.`) : 'Work is kept on this device only until you make a project.';
+    const where = meta ? (meta.kind === 'none' ? `Location: ${LIBNAME()}. Save keeps it there at once. Copy to Files puts a copy in the Files app.` : `Location: ${meta.label || 'chosen folder'}. Save writes into this folder.`) : 'Work is kept on this device only until you make a project.';
     const body = [el('p', { class: 'projinfo', text: meta ? `Project: ${meta.name}${dirty ? ' (changes not saved)' : ''}` : 'No project is open.' }), el('p', { class: 'projinfo', text: where })];
     const acts = [['New project', () => { guard(newProject); }], ['Open project', () => { guard(openProject); }]];
     if (meta) acts.push(['Save', () => { save(false); }, 'orange'], ['Save as…', () => { save(true); }, 'muted'], ['Close project', () => { guard(closeProject); }, 'dark']);
@@ -170,6 +181,7 @@
     const f = await chooseFolder();
     if (!f) return true; // folder picker cancelled: stay in the window
     if (path && f.kind !== 'none') f.label = path;
+    let copied;
     const file = safe(name) + EXT, text = JSON.stringify(Object.assign(snapshotFor(name, defaultFields()), { location: f.label }), null, 1);
     if (f.kind === 'dir') {
       try { if (!(await f.dir.getFileHandle(file).then(() => true, () => false)) || await yes(`${file} is already in this folder. Replace it?`)) await dirWrite(f.dir, file, text); else return true; await putDir(f.dir); }
@@ -177,24 +189,23 @@
     } else if (f.kind === 'android') {
       if (!AndroidApp.writeInFolder(f.uri, file, text)) { await say('Not saved', 'The app could not write in this folder. Choose another folder.', 'err'); return true; }
     } else {
-      try { await handOver(file, text); } catch (e) { /* no copy in Files: the app storage still has it */ }
+      try { await handOver(file, text); copied = new Date().toISOString(); } catch (e) { copied = undefined; /* no copy in Files: the app storage still has it */ }
       try { await libPut(file, text); } catch (e) { await say('Not saved', 'The app could not keep the project on this device.\n\n' + e.message, 'err'); return true; }
     }
     close();
-    start({ name, file, kind: f.kind, uri: f.uri, label: f.label, files: f.kind === 'none' ? path : undefined, saved: new Date().toISOString() }, {}, null, false);
+    start({ name, file, kind: f.kind, uri: f.uri, label: f.label, copied: f.kind === 'none' ? copied : undefined, saved: new Date().toISOString() }, {}, null, false);
   }); }
   function snapshotFor(name, fields) { const s = snapshot(fields); s.name = name; return s; }
   const yes = q => new Promise(r => S.window('Please confirm', [el('p', { text: q })], [['No', () => r(false), 'muted'], ['|'], ['Yes', () => r(true), 'orange']]));
   function askName(title, value, done) {
     const inp = el('input', { type: 'text', value, placeholder: 'e.g. Warehouse Latakia', autocomplete: 'off', 'aria-label': 'Project name' });
-    const loc = el('input', { type: 'text', value: meta ? ((meta.kind === 'none' ? meta.files : meta.label) || '') : '', placeholder: canFolder() ? 'filled in from the folder you choose' : 'e.g. iCloud Drive/Projects/Wind', autocomplete: 'off', 'aria-label': 'Folder location' });
-    const note = canFolder() ? 'Next you choose the folder where the project is stored. Its name is written under Location; you can type the full path here instead.' : 'The project is kept in the app on this device, so Save works at once with no questions. A copy goes to the Files app too: when the share sheet opens, tap Save to Files and choose the folder you typed here. Later, Project manager › Copy to Files makes a new copy.';
-    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('label', { class: 'projlab', text: canFolder() ? 'Folder location (text)' : 'Files folder for the copy (text)' }, loc), el('p', { class: 'projinfo', text: note })], [
+    const note = canFolder() ? 'Next you choose the folder where the project is stored. The app shows it under Location.' : 'The project is kept in the app on this device, so Save works at once with no questions. A copy can go to the Files app too: when the share sheet opens, tap Save to Files. Later, Project manager › Copy to Files makes a new copy.';
+    S.window(title, [el('label', { class: 'projlab', text: 'Project name' }, inp), el('p', { class: 'projinfo', text: note })], [
       ['Cancel', null, 'muted'], ['|'],
       [canFolder() ? 'Choose folder…' : 'OK', async close => {
         const n = inp.value.trim();
         if (!n) { inp.focus(); inp.placeholder = 'Type a name first'; return true; }
-        return done(n, close, loc.value.trim());
+        return done(n, close);
       }, 'orange']]);
     setTimeout(() => inp.focus(), 50);
   }
@@ -253,7 +264,7 @@
       el('div', { class: 'projlist' }, ...names.map(n => S.button(n.replace(EXT, ''), async () => {
         d.close(); const p = parse(await libGet(n).catch(() => null));
         if (!p) return say('Cannot open', `${n} could not be read.`, 'err');
-        start({ name: p.name || n.replace(EXT, ''), saved: p.saved, file: n, kind: 'none', label: '', files: p.location || '' }, p.storage, p.fields, false);
+        start({ name: p.name || n.replace(EXT, ''), saved: p.saved, file: n, kind: 'none', label: '', copied: p.copied }, p.storage, p.fields, false);
       })))
     ], [['Cancel', null, 'muted'], ['|'], ['From Files (' + EXT + ')…', () => { pickFile(); return true; }, 'orange']]);
   }
@@ -264,7 +275,7 @@
       if (!file) return;
       const p = parse(await file.text().catch(() => null));
       if (!p) return say('Cannot open', `${file.name} is not a project file of this app.`, 'err');
-      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: '', files: p.location || '' }, p.storage, p.fields, false);
+      start({ name: p.name || file.name.replace(EXT, '').replace(/\.json$/, ''), saved: p.saved, file: file.name, kind: 'none', label: '', from: file.name }, p.storage, p.fields, false);
       try { await libPut(file.name, JSON.stringify(p, null, 1)); } catch (e) { /* ignore */ }
     };
     document.body.append(inp); inp.click();
@@ -313,7 +324,7 @@
   // A copy of the project file in the Files app (iPhone/iPad) or Downloads; the share sheet needs the tap, so this is its own button.
   async function copyToFiles() {
     if (dirty) await save(false);
-    try { await handOver(meta.file, JSON.stringify(snapshot(), null, 1)); flash('Copy handed to Files'); } catch (e) { /* closed */ }
+    try { await handOver(meta.file, JSON.stringify(snapshot(), null, 1)); meta.copied = new Date().toISOString(); keepMeta(); box(); flash('Copy handed to Files'); } catch (e) { /* closed */ }
   }
 
   // ---------- Close ----------
