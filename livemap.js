@@ -28,19 +28,19 @@ function country(lat, lng) { const f = S.features().find(f => d3.geoContains(f, 
 function msg(t, bad) { const e = $('lmMsg'); e.style.color = bad ? '#c4124f' : ''; e.innerHTML = t; }
 
 // ---------- building geometry ----------
-// The θ = 0° wind comes from the bearing set in "orient" and hits the left long wall; the length L runs at 90° to it.
+// The θ = 0° wind comes from the bearing set in "orient" and hits the side wall left; the θ = 90° wind hits the end wall left (grid 1).
 function geom() {
   const B = parseFloat($('B').value) || 30, Lg = parseFloat($('L').value) || 60, o = S.bearing(0) * Math.PI / 180;
   const lat0 = bld.lat, lng0 = bld.lng, k = Math.cos(lat0 * Math.PI / 180);
-  const n = [Math.sin(o), Math.cos(o)], a = [Math.sin(o + Math.PI / 2), Math.cos(o + Math.PI / 2)];
+  const n = [Math.sin(o), Math.cos(o)], e = S.bearing(90) * Math.PI / 180, a = [Math.sin(e), Math.cos(e)]; // n: out of the side wall left, a: out of the end wall left
   const at = (u, v) => [lat0 + (n[1] * u + a[1] * v) / 111320, lng0 + (n[0] * u + a[0] * v) / (111320 * k)];
   const poly = [at(B / 2, -Lg / 2), at(B / 2, Lg / 2), at(-B / 2, Lg / 2), at(-B / 2, -Lg / 2)];
   // Reference corner: the north-west outside corner (looking east, the nearest corner on the left).
   const ref = poly.reduce((best, p) => (p[0] - p[1] * k) > (best[0] - best[1] * k) ? p : best);
   const off = Math.max(B, Lg) * 0.25 + 8;
   const labels = [
-    { at: at(B / 2 + off, 0), t: 'θ 0°', c: '#ff2e7e' }, { at: at(0, Lg / 2 + off), t: 'θ 90°', c: '#ffd400' },
-    { at: at(-B / 2 - off, 0), t: 'θ 180°', c: '#00e5ff' }, { at: at(0, -Lg / 2 - off), t: 'θ 270°', c: '#7dff4d' }];
+    { at: at(B / 2 + off, 0), t: 'θ 0° Side wall left', c: '#ff2e7e' }, { at: at(0, Lg / 2 + off), t: 'θ 90° End wall left', c: '#ffd400' },
+    { at: at(-B / 2 - off, 0), t: 'θ 180° Side wall right', c: '#00e5ff' }, { at: at(0, -Lg / 2 - off), t: 'θ 270° End wall right', c: '#7dff4d' }];
   return { poly, ref, labels };
 }
 function draw(fit) {
@@ -236,7 +236,7 @@ async function start() {
   T.onSite = () => { if (!committing) adopt(); };
   oriUI(); ui(); adopt();
   if (!bld) msg('Press <b>Locate the building</b>, then tap the map where it stands.');
-  T.hooks.push(() => { if (T.state.page === 'site' && M) M.resize(); });
+  T.hooks.push(() => { oriUI(); if (T.state.page === 'site' && M) M.resize(); }); // the saved rotation may arrive after the map
 }
 $('lmLocate').onclick = locate;
 $('lmClear').onclick = clearLoc;

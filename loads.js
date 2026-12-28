@@ -32,7 +32,7 @@ function dims() {
 }
 function layout() {
   const P = T.P, R = T.R, lists = {}, warn = [];
-  for (const [id, name, def] of [['bays', 'Frame bays', '6, 8*6, 6'], ['ewF', 'Left end wall', '5*6'], ['ewB', 'Right end wall', '5*6'], ['purl', 'Roof purlins', '1.5'], ['girt', 'Side wall girts', '1.6']]) {
+  for (const [id, name, def] of [['bays', 'Frame bays', '6, 8*6, 6'], ['ewF', 'End wall left', '5*6'], ['ewB', 'End wall right', '5*6'], ['purl', 'Roof purlins', '1.5'], ['girt', 'Side wall girts', '1.6']]) {
     const r = parseList($(id).value);
     if (r.bad.length) warn.push(`${name}: "${r.bad.join(', ')}" is not a spacing.`);
     lists[id] = r.vals.length ? r.vals : parseList(def).vals;
@@ -40,18 +40,40 @@ function layout() {
   const ys = cum(lists.bays), xs = cum(lists.ewF);
   let xsB = cum(lists.ewB);
   const sB = xsB[xsB.length - 1];
-  if (Math.abs(sB - P.B) > 0.001) { warn.push(`Right end wall adds up to ${+sB.toFixed(3)} m but the width is ${P.B} m (from the left end wall). Make them equal; until then the right end wall is stretched to fit.`); xsB = xsB.map(x => x * P.B / sB); }
+  if (Math.abs(sB - P.B) > 0.001) { warn.push(`End wall right adds up to ${+sB.toFixed(3)} m but the width is ${P.B} m (from the end wall left). Make them equal; until then the end wall right is stretched to fit.`); xsB = xsB.map(x => x * P.B / sB); }
   const Ls = (P.B / 2) / Math.cos(P.alpha * DEG), ss = fill(lists.purl, Ls);
-  const zs = fill(lists.girt, P.he).slice(1);
-  // gable girts: the side wall levels, then the last spacing continues up into the gable
-  const zg = zs.slice(), gl = lists.girt[lists.girt.length - 1];
-  for (let z = P.he + gl; z < R.hr - 0.05; z += gl) zg.push(z);
-  const gstep = zs.length ? zs[0] : P.he;
+  // girt levels of each wall: they start above its concrete or block part (at the ground when there is none)
+  const zs = {}, zg = {}, gl = lists.girt[lists.girt.length - 1];
+  const low = h => h < P.he - 0.05 ? fill(lists.girt, P.he - h).slice(1).map(z => z + h) : [];
+  for (const w of ['x0', 'xB']) zs[w] = low(WCFG.wall(w).h);
+  // end walls: the last spacing continues above the eave
+  for (const w of ['y0', 'yL']) { const h = WCFG.wall(w).h; zg[w] = low(h); for (let z = Math.max(P.he, h) + gl; z < R.hr - 0.05; z += gl) zg[w].push(z); }
+  for (const w of ['x0', 'xB', 'y0', 'yL']) { const h = WCFG.wall(w).h, top = w[0] === 'x' ? P.he : R.hr; if (h > top + 1e-6) warn.push(`${WALLS[w]}: the ${WCFG.wall(w).kind} part (${h} m) is higher than the wall (${top.toFixed(2)} m).`); }
+  const both = (a, b) => a === b ? `${a}` : `${a} and ${b}`;
   const fmtL = a => a.length > 1 && a.every(v => Math.abs(v - a[0]) < 1e-6) ? `${a.length} × ${+a[0].toFixed(3)} m` : a.map(v => +v.toFixed(3)).join(', ') + ' m';
-  const note = `${ys.length} frames, ${ys.length - 1} bays (${fmtL(lists.bays)}): length L = ${+P.L.toFixed(3)} m. Left end wall ${xs.length - 2} wind columns (${fmtL(lists.ewF)}): width B = ${+P.B.toFixed(3)} m. Right end wall ${xsB.length - 2} wind columns. ${ss.length} purlins per slope over ${Ls.toFixed(3)} m. ${zs.length} girt levels on the long walls, ${zg.length} on the end walls.`;
+  const note = `${ys.length} frames, ${ys.length - 1} bays (${fmtL(lists.bays)}): length L = ${+P.L.toFixed(3)} m. End wall left ${xs.length - 2} wind columns (${fmtL(lists.ewF)}): width B = ${+P.B.toFixed(3)} m. End wall right ${xsB.length - 2} wind columns. ${ss.length} purlins per slope over ${Ls.toFixed(3)} m. ${both(zs.x0.length, zs.xB.length)} girt levels on the side walls, ${both(zg.y0.length, zg.yL.length)} on the end walls.`;
   const xw = wall => wall === 'yL' ? xsB : xs;
-  return { ys, xs, xsB, xw, ss, Ls, zs, zg, note: warn.length ? warn.join(' ') + ' ' + note : note, warn, gstep, lists };
+  return { ys, xs, xsB, xw, ss, Ls, zs, zg, note: warn.length ? warn.join(' ') + ' ' + note : note, warn, lists };
 }
+
+// ---------- grid lines and wall names ----------
+// Frames are numbered 1, 2, 3 … along the length; the column lines of both end walls are lettered A, B, C … from the side wall left.
+const WALLS = { x0: 'Side wall left', xB: 'Side wall right', y0: 'End wall left', yL: 'End wall right' };
+const letter = i => (i >= 26 ? letter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
+function gridX(Ly) { const o = []; for (const x of [...Ly.xs, ...Ly.xsB].sort((a, b) => a - b)) if (!o.length || x - o[o.length - 1] > 0.01) o.push(x); return o; }
+const colName = (Ly, x) => letter(Math.max(0, gridX(Ly).findIndex(v => Math.abs(v - x) <= 0.011)));
+
+// ---------- real spans in the end bays ----------
+// The grid lines of the end walls lie on the outside of the cladding. The end frame stands inside the girts, with its web half a
+// rafter flange further in, so an end bay span of purlins and girts = bay spacing - girt depth - half the flange width.
+function ends() {
+  const n = (id, d) => { const v = parseFloat($(id).value); return (v >= 0 ? v : d) / 1000; };
+  return { y: n('gd', 200) + n('fl', 200) / 2, x: n('gd', 200) + n('cd', 500) / 2 }; // x: centreline of the side wall columns
+}
+const yAt = y => y <= 1e-6 ? ends().y : y >= T.P.L - 1e-6 ? T.P.L - ends().y : y;
+const xAt = x => x <= 1e-6 ? ends().x : x >= T.P.B - 1e-6 ? T.P.B - ends().x : x;
+// span between supports; the wind force of the whole strip stays on it
+const span = m => m.clen || m.len;
 
 // ---------- integration over tributary strips ----------
 function inFace(f, p) {
@@ -65,13 +87,13 @@ const add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 function integrate(m, N = 240, M = 120) {
   const cpi = T.P.cpi, out = [];
   const d = [m.B[0] - m.A[0], m.B[1] - m.A[1], m.B[2] - m.A[2]];
-  const width = m.tb - m.ta, ds = width / M;
+  const width = m.tb - m.ta, ds = width / M, k = m.len / span(m);
   for (let i = 0; i < N; i++) {
     const p = add(m.A, d, (i + 0.5) / N); let q = 0; const zs = new Set();
     for (let j = 0; j < M; j++) {
       const pt = add(p, m.td, m.ta + (j + 0.5) * ds);
-      if (!inFace(m.face, pt)) continue;
-      const z = T.zoneAt(m.face, pt); zs.add(z); q += T.R.net(z, cpi) * ds;
+      if (!inFace(m.face, pt) || (m.zmin && pt[2] < m.zmin)) continue; // below zmin the concrete or block wall carries its own wind
+      const z = T.zoneAt(m.face, pt); zs.add(z); q += T.R.net(z, cpi) * ds * k;
     }
     out.push({ t: (i + 0.5) / N, q, zones: [...zs].sort().join('/') || '–' });
   }
@@ -102,42 +124,53 @@ function beamStats(samples, L) {
 }
 
 // ---------- member definitions ----------
+const spanTxt = m => Math.abs(span(m) - m.len) > 1e-6 ? `grid spacing ${m.len.toFixed(2)} m, span ${span(m).toFixed(2)} m` : `span ${m.len.toFixed(2)} m`;
+const endNote = m => Math.abs(span(m) - m.len) > 1e-6 ? 'End bay: span = grid spacing − girt depth − half the flange width of the end frame rafter. The whole wind force of the bay stays on this span.' : '';
+const selfH = face => { const w = WCFG.wall(face); return w.self ? w.h : 0; };
+const selfNote = fs => fs.some(selfH) ? ' The concrete or block part carries its own wind load to the ground, so the columns get no load there.' : '';
 function members(Ly) {
   const P = T.P, R = T.R, a = P.alpha * DEG, sel = ls.sel, out = { list: [], view: 'roof', strips: [] };
   const trib = (arr, i) => [i > 0 ? -(arr[i] - arr[i - 1]) / 2 : 0, i < arr.length - 1 ? (arr[i + 1] - arr[i]) / 2 : 0];
   if (ls.type === 'frame') {
     const i = clampSel('frame', Ly.ys.length), yf = Ly.ys[i], [ta, tb] = trib(Ly.ys, i), td = [0, 1, 0];
     out.list = [
-      { name: 'Left column', face: 'x0', A: [0, yf, 0], B: [0, yf, P.he], td, ta, tb, len: P.he },
+      { name: 'Left column', face: 'x0', A: [0, yf, 0], B: [0, yf, P.he], td, ta, tb, len: P.he, zmin: selfH('x0') },
       { name: 'Left rafter', face: 'r1', A: [0, yf, P.he], B: [P.B / 2, yf, R.hr], td, ta, tb, len: P.B / 2 / Math.cos(a) },
       { name: 'Right rafter', face: 'r2', A: [P.B / 2, yf, R.hr], B: [P.B, yf, P.he], td, ta, tb, len: P.B / 2 / Math.cos(a) },
-      { name: 'Right column', face: 'xB', A: [P.B, yf, P.he], B: [P.B, yf, 0], td, ta, tb, len: P.he }
+      { name: 'Right column', face: 'xB', A: [P.B, yf, P.he], B: [P.B, yf, 0], td, ta, tb, len: P.he, zmin: selfH('xB') }
     ];
     out.title = `Frame ${i + 1} at y = ${yf.toFixed(2)} m, tributary width ${(tb - ta).toFixed(3)} m`;
-    out.note = i === 0 || i === Ly.ys.length - 1 ? 'End frame: the gable wall itself is carried by the wind columns and gable girts.' : '';
+    out.note = i === 0 || i === Ly.ys.length - 1 ? 'End frame: the end wall itself is carried by the wind columns and end wall girts.' : '';
+    out.note += selfNote(['x0', 'xB']);
   } else if (ls.type === 'wcol') {
     const wall = sel.wall || 'y0', yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), cols = X.slice(1, -1);
     if (!cols.length) { out.title = 'No wind columns: the end wall column spacing is wider than the span.'; out.view = wall; return out; }
     const i = clampSel('col', cols.length), xc = cols[i], [ta, tb] = trib(X, i + 1);
-    out.list = [{ name: 'Wind column', face: wall, A: [xc, yw, 0], B: [xc, yw, T.roofZ(xc)], td: [1, 0, 0], ta, tb, len: T.roofZ(xc) }];
-    out.view = wall; out.title = `Wind column ${i + 1} on the ${wall === 'y0' ? 'left (front)' : 'right (back)'} end wall, x = ${xc.toFixed(2)} m, height ${T.roofZ(xc).toFixed(2)} m`;
+    out.list = [{ name: 'Wind column', face: wall, A: [xc, yw, 0], B: [xc, yw, T.roofZ(xc)], td: [1, 0, 0], ta, tb, len: T.roofZ(xc), zmin: selfH(wall) }];
+    out.note = selfNote([wall]).trim();
+    out.view = wall; out.title = `Wind column ${colName(Ly, xc)} on the ${WALLS[wall].toLowerCase()}, x = ${xc.toFixed(2)} m, height ${T.roofZ(xc).toFixed(2)} m`;
   } else if (ls.type === 'purlin') {
     const slope = sel.slope || 'r1', k = clampSel('pl', Ly.ss.length), j = clampSel('bay', Ly.ys.length - 1), s = Ly.ss[k];
     const x = slope === 'r1' ? s * Math.cos(a) : P.B - s * Math.cos(a), z = P.he + s * Math.sin(a);
     const td = slope === 'r1' ? [Math.cos(a), 0, Math.sin(a)] : [-Math.cos(a), 0, Math.sin(a)], [ta, tb] = trib(Ly.ss, k);
-    out.list = [{ name: 'Purlin', face: slope, A: [x, Ly.ys[j], z], B: [x, Ly.ys[j + 1], z], td, ta, tb, len: Ly.ys[j + 1] - Ly.ys[j] }];
+    out.list = [{ name: 'Purlin', face: slope, A: [x, Ly.ys[j], z], B: [x, Ly.ys[j + 1], z], td, ta, tb, len: Ly.ys[j + 1] - Ly.ys[j], clen: yAt(Ly.ys[j + 1]) - yAt(Ly.ys[j]) }];
     const nm = k === 0 ? 'eave purlin' : k === Ly.ss.length - 1 ? 'ridge purlin' : `purlin ${k + 1}`;
-    out.title = `${slope === 'r1' ? 'Left' : 'Right'} slope ${nm}, ${s.toFixed(2)} m up the slope, bay ${j + 1} (span ${(Ly.ys[j + 1] - Ly.ys[j]).toFixed(2)} m), tributary ${(tb - ta).toFixed(3)} m`;
+    out.title = `${slope === 'r1' ? 'Left' : 'Right'} slope ${nm} bay ${j + 1}–${j + 2}, ${s.toFixed(2)} m up the slope, ${spanTxt(out.list[0])}, tributary ${(tb - ta).toFixed(3)} m`;
+    out.note = endNote(out.list[0]);
   } else {
     const wall = sel.gwall || 'x0';
     if (wall === 'x0' || wall === 'xB') {
-      const k = clampSel('lvl', Ly.zs.length), j = clampSel('bay', Ly.ys.length - 1), z = Ly.zs[k], xw = wall === 'x0' ? 0 : P.B;
-      const lo = k > 0 ? -(z - Ly.zs[k - 1]) / 2 : -z / 2, hi = k < Ly.zs.length - 1 ? (Ly.zs[k + 1] - z) / 2 : 0;
-      out.list = [{ name: k === Ly.zs.length - 1 ? 'Eave strut' : 'Girt', face: wall, A: [xw, Ly.ys[j], z], B: [xw, Ly.ys[j + 1], z], td: [0, 0, 1], ta: lo, tb: hi, len: Ly.ys[j + 1] - Ly.ys[j] }];
-      out.view = wall; out.title = `${wall === 'x0' ? 'Left' : 'Right'} long wall ${out.list[0].name.toLowerCase()} at z = ${z.toFixed(2)} m, bay ${j + 1}, tributary ${(hi - lo).toFixed(3)} m`;
-      out.note = 'The bottom half of the lowest strip goes to the base; the eave strut takes the top half strip of the wall.';
+      const lev = Ly.zs[wall], hb = WCFG.wall(wall).h; out.view = wall;
+      if (!lev.length) { out.title = `${WALLS[wall]}: no girts, the ${WCFG.wall(wall).kind} part reaches the eave.`; return out; }
+      const k = clampSel('lvl', lev.length), j = clampSel('bay', Ly.ys.length - 1), z = lev[k], xw = wall === 'x0' ? 0 : P.B;
+      const lo = -(z - (k > 0 ? lev[k - 1] : hb)) / 2, hi = k < lev.length - 1 ? (lev[k + 1] - z) / 2 : 0;
+      out.list = [{ name: k === lev.length - 1 ? 'Eave strut' : 'Girt', face: wall, A: [xw, Ly.ys[j], z], B: [xw, Ly.ys[j + 1], z], td: [0, 0, 1], ta: lo, tb: hi, len: Ly.ys[j + 1] - Ly.ys[j], clen: yAt(Ly.ys[j + 1]) - yAt(Ly.ys[j]) }];
+      out.view = wall; out.title = `${WALLS[wall]} ${out.list[0].name.toLowerCase()} at z = ${z.toFixed(2)} m bay ${j + 1}–${j + 2}, ${spanTxt(out.list[0])}, tributary ${(hi - lo).toFixed(3)} m`;
+      out.note = `The bottom half of the lowest strip goes to the ${hb ? 'top of the ' + WCFG.wall(wall).kind + ' part' : 'base'}; ` + 'the eave strut takes the top half strip of the wall. ' + endNote(out.list[0]);
     } else {
-      const yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), k = clampSel('lvl', Ly.zg.length), j = clampSel('pan', X.length - 1), z = Ly.zg[k];
+      const yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), lev = Ly.zg[wall], hb = WCFG.wall(wall).h; out.view = wall;
+      if (!lev.length) { out.title = `${WALLS[wall]}: no girts above the ${WCFG.wall(wall).kind} part.`; return out; }
+      const k = clampSel('lvl', lev.length), j = clampSel('pan', X.length - 1), z = lev[k];
       let x0 = X[j], x1 = X[j + 1];
       // clip the girt to where the wall is taller than its level
       const top = x => T.roofZ(x) - z;
@@ -146,10 +179,10 @@ function members(Ly) {
         if (xr !== null) { const lo = xr, hi = T.P.B - xr; x0 = Math.max(x0, lo); x1 = Math.min(x1, hi); }
       }
       if (x1 - x0 < 0.05) { out.title = 'This girt level does not exist in this panel (above the roof line).'; out.view = wall; return out; }
-      const lo = k > 0 ? -(z - Ly.zg[k - 1]) / 2 : -z / 2, hi = k < Ly.zg.length - 1 ? (Ly.zg[k + 1] - z) / 2 : (T.R.hr - z);
-      out.list = [{ name: 'Gable girt', face: wall, A: [x0, yw, z], B: [x1, yw, z], td: [0, 0, 1], ta: lo, tb: hi, len: x1 - x0 }];
-      out.view = wall; out.title = `${wall === 'y0' ? 'Left (front)' : 'Right (back)'} end wall girt at z = ${z.toFixed(2)} m, panel ${j + 1} (x ${x0.toFixed(2)} to ${x1.toFixed(2)} m)`;
-      out.note = 'Gable girts span between wind columns (or corner columns). The top girt takes the strip up to the roof line.';
+      const lo = -(z - (k > 0 ? lev[k - 1] : hb)) / 2, hi = k < lev.length - 1 ? (lev[k + 1] - z) / 2 : (T.R.hr - z);
+      out.list = [{ name: 'End wall girt', face: wall, A: [x0, yw, z], B: [x1, yw, z], td: [0, 0, 1], ta: lo, tb: hi, len: x1 - x0, clen: xAt(x1) - xAt(x0) }];
+      out.view = wall; out.title = `${WALLS[wall]} girt at z = ${z.toFixed(2)} m panel ${colName(Ly, X[j])}–${colName(Ly, X[j + 1])}, x ${x0.toFixed(2)} to ${x1.toFixed(2)} m, span ${span(out.list[0]).toFixed(2)} m`;
+      out.note = 'End wall girts span between wind columns (or corner columns). The top girt takes the strip up to the roof line.';
     }
   }
   return out;
@@ -160,17 +193,17 @@ function clampSel(k, n) { let v = parseInt(ls.sel[k]); if (!(v >= 0 && v < n)) v
 function selectors(Ly) {
   const P = T.P, opt = (arr, cur) => arr.map((t, i) => `<option value="${i}"${i == cur ? ' selected' : ''}>${t}</option>`).join('');
   const sel = ls.sel, f = (k, label, arr) => `<label>${label}<select data-k="${k}">${opt(arr, sel[k])}</select></label>`;
-  const bays = Ly.ys.slice(0, -1).map((y, i) => `Bay ${i + 1} (${y.toFixed(1)}–${Ly.ys[i + 1].toFixed(1)} m)`);
+  const bays = Ly.ys.slice(0, -1).map((y, i) => `Bay ${i + 1}–${i + 2} (${y.toFixed(1)}–${Ly.ys[i + 1].toFixed(1)} m)`);
   let html = '';
   if (ls.type === 'frame') { clampSel('frame', Ly.ys.length); html = f('frame', 'Frame', Ly.ys.map((y, i) => `Frame ${i + 1} (y = ${y.toFixed(2)} m)`)); }
-  if (ls.type === 'wcol') { const c = Ly.xw(sel.wall || 'y0').slice(1, -1); clampSel('col', Math.max(1, c.length)); html = f('wall', 'End wall', ['Left end wall (front, y = 0)', 'Right end wall (back, y = L)']) + f('col', 'Column', c.map((x, i) => `Column ${i + 1} (x = ${x.toFixed(2)} m)`)); }
+  if (ls.type === 'wcol') { const c = Ly.xw(sel.wall || 'y0').slice(1, -1); clampSel('col', Math.max(1, c.length)); html = f('wall', 'End wall', ['End wall left (grid 1)', `End wall right (grid ${Ly.ys.length})`]) + f('col', 'Column', c.map((x, i) => `Column ${colName(Ly, x)} (x = ${x.toFixed(2)} m)`)); }
   if (ls.type === 'purlin') { clampSel('pl', Ly.ss.length); clampSel('bay', bays.length); html = f('slope', 'Roof slope', ['Left slope', 'Right slope']) + f('pl', 'Purlin line', Ly.ss.map((s, i) => `${i === 0 ? 'Eave' : i === Ly.ss.length - 1 ? 'Ridge' : 'Purlin ' + (i + 1)} (${s.toFixed(2)} m)`)) + f('bay', 'Bay', bays); }
   if (ls.type === 'girt') {
     const g = sel.gwall || 'x0', long = g === 'x0' || g === 'xB';
-    const lv = long ? Ly.zs : Ly.zg; clampSel('lvl', lv.length);
-    html = f('gwall', 'Wall', ['Left long wall', 'Right long wall', 'Left end wall (front)', 'Right end wall (back)']) + f('lvl', 'Girt level', lv.map((z, i) => `Level ${i + 1} (z = ${z.toFixed(2)} m)`));
+    const lv = long ? Ly.zs[g] : Ly.zg[g]; clampSel('lvl', lv.length);
+    html = f('gwall', 'Wall', Object.values(WALLS)) + f('lvl', 'Girt level', lv.map((z, i) => `Level ${i + 1} (z = ${z.toFixed(2)} m)`));
     if (long) { clampSel('bay', bays.length); html += f('bay', 'Bay', bays); }
-    else { const X = Ly.xw(g); clampSel('pan', X.length - 1); html += f('pan', 'Panel', X.slice(0, -1).map((x, i) => `Panel ${i + 1} (${x.toFixed(1)}–${X[i + 1].toFixed(1)} m)`)); }
+    else { const X = Ly.xw(g); clampSel('pan', X.length - 1); html += f('pan', 'Panel', X.slice(0, -1).map((x, i) => `Panel ${colName(Ly, x)}–${colName(Ly, X[i + 1])} (${x.toFixed(1)}–${X[i + 1].toFixed(1)} m)`)); }
   }
   $('msel').innerHTML = html;
   const map = { wall: ['y0', 'yL'], slope: ['r1', 'r2'], gwall: ['x0', 'xB', 'y0', 'yL'] };
@@ -181,6 +214,18 @@ function selectors(Ly) {
 }
 
 // ---------- plan / elevation drawing ----------
+// circles with grid names; when they are too close, only every second, fifth … is written
+function bubbles(g, list) {
+  if (!list.length) return;
+  const gap = list.length > 1 ? Math.min(...list.slice(1).map((q, i) => Math.hypot(q[0] - list[i][0], q[1] - list[i][1]))) : 99, every = gap >= 21 ? 1 : gap >= 11 ? 2 : 5;
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.setLineDash([]);
+  list.forEach(([x, y, t], i) => {
+    if (i % every && i !== list.length - 1 || (i !== list.length - 1 && every > 1 && list.length - 1 - i < every)) return;
+    g.beginPath(); g.arc(x, y, 9.5, 0, 2 * Math.PI); g.fillStyle = '#06222e'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#e3f4f9'; g.stroke();
+    g.fillStyle = '#ffffff'; g.font = '600 11px Inter, sans-serif'; g.fillText(t, x, y + 0.5);
+  });
+  g.restore();
+}
 const cv = $('cplan'), g = cv.getContext('2d');
 function drawPlan(Ly, M, res) {
   const [w, h, d] = T.sizeCanvas(cv); g.setTransform(d, 0, 0, d, 0, 0);
@@ -210,6 +255,7 @@ function drawPlan(Ly, M, res) {
   g.strokeStyle = 'rgba(6,34,46,.55)'; g.lineWidth = 1.2; g.setLineDash([]);
   const line = (a, b) => { const p = pt(a), q = pt(b); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); };
   const a = P.alpha * DEG;
+  const block = w => { const h = WCFG.wall(view).h; if (!h) return; g.fillStyle = 'rgba(120,110,100,.55)'; g.fillRect(ox, oy - h * sc, w * sc, h * sc); };
   if (roof) {
     for (const y of Ly.ys) line([0, y, 0], [P.B, y, 0]);
     g.setLineDash([4, 4]);
@@ -217,10 +263,10 @@ function drawPlan(Ly, M, res) {
     g.setLineDash([]); g.lineWidth = 2; line([P.B / 2, 0, 0], [P.B / 2, P.L, 0]);
   } else if (view === 'x0' || view === 'xB') {
     for (const y of Ly.ys) line([0, y, 0], [0, y, P.he]);
-    g.setLineDash([4, 4]); for (const z of Ly.zs) line([0, 0, z], [0, P.L, z]); g.setLineDash([]);
+    g.setLineDash([4, 4]); for (const z of Ly.zs[view]) line([0, 0, z], [0, P.L, z]); g.setLineDash([]); block(P.L);
   } else {
     for (const x of Ly.xw(view)) line([x, 0, 0], [x, 0, T.roofZ(x)]);
-    g.setLineDash([4, 4]); for (const z of Ly.zg) line([0, 0, z], [P.B, 0, z]); g.setLineDash([]);
+    g.setLineDash([4, 4]); for (const z of Ly.zg[view]) line([0, 0, z], [P.B, 0, z]); g.setLineDash([]); block(P.B);
   }
   // tributary strips and the member
   for (const m of M.list) {
@@ -238,9 +284,13 @@ function drawPlan(Ly, M, res) {
   for (const f of T.faces().filter(f => faceIds.includes(f.id))) poly(f.poly.map(pt), null, '#e3f4f9');
   g.textAlign = 'center';
   for (const [x, y, z, wv] of labels) { g.fillStyle = 'rgba(6,34,46,.85)'; g.font = '600 13px Inter, sans-serif'; g.fillText(z, x, y - 2); g.font = '12px Inter, sans-serif'; g.fillText(T.fmt(wv), x, y + 13); }
+  // grid lines: numbers along the length, letters across the width
+  const gs = roof || view === 'x0' || view === 'xB' ? Ly.ys.map((y, i) => [ox + y * sc, i + 1]) : gridX(Ly).filter(x => Ly.xw(view).some(v => Math.abs(v - x) < 0.02)).map(x => [ox + x * sc, colName(Ly, x)]);
+  bubbles(g, gs.map(q => [q[0], roof ? oy + ext[1] * sc + 16 : oy + 16, q[1]]));
+  if (roof) bubbles(g, gridX(Ly).map((x, i) => [ox - 16, oy + x * sc, letter(i)]));
   // axis labels and wind
   g.fillStyle = '#94b6c2'; g.font = '13px Inter, sans-serif'; g.textAlign = 'left';
-  const names = { roof: 'Roof plan: length along, span across, ridge in the middle', x0: 'Left long wall elevation', xB: 'Right long wall elevation', y0: 'Left end wall elevation (front, y = 0)', yL: 'Right end wall elevation (back, y = L)' };
+  const names = { roof: 'Roof plan: length along, span across, ridge in the middle', x0: 'Side wall left', xB: 'Side wall right', y0: 'End wall left (grid 1)', yL: `End wall right (grid ${Ly.ys.length})` };
   g.fillText(names[view], 12, 22);
   let wind;
   const wd = P.wdir;
@@ -254,7 +304,7 @@ function drawPlan(Ly, M, res) {
 // ---------- load diagrams ----------
 const fmt = T.fmt;
 function diagBeam(m, res, st) {
-  const W = 600, H = 260, x0 = 50, x1 = W - 50, yb = 150, L = m.len, X = t => x0 + (x1 - x0) * t;
+  const W = 600, H = 260, x0 = 50, x1 = W - 50, yb = 150, L = span(m), X = t => x0 + (x1 - x0) * t;
   const maxQ = Math.max(...res.parts.map(p => Math.abs(p.q)), 0.01);
   let s = `<line x1="${x0}" y1="${yb}" x2="${x1}" y2="${yb}" stroke="currentColor" stroke-width="5"/>`;
   s += [x0, x1].map(x => `<path d="M${x},${yb + 3} l-10,16 h20 z" fill="none" stroke="currentColor" stroke-width="1.5"/>`).join('');
@@ -311,7 +361,7 @@ function render() {
   $('mTitle').textContent = M.title || ''; $('planNote').textContent = M.note || '';
   const results = M.list.map(m => integrate(m));
   drawPlan(Ly, M, results);
-  const rows = results.flatMap(r => r.parts.map(p => `<tr><td>${p.m.name}</td><td>${p.zones}</td><td>${(p.t0 * p.m.len).toFixed(2)}–${(p.t1 * p.m.len).toFixed(2)}</td><td>${p.vary ? fmt(p.q0) + ' to ' + fmt(p.q1) : fmt(p.q)}</td></tr>`));
+  const rows = results.flatMap(r => r.parts.map(p => `<tr><td>${p.m.name}</td><td>${p.zones}</td><td>${(p.t0 * span(p.m)).toFixed(2)}–${(p.t1 * span(p.m)).toFixed(2)}</td><td>${p.vary ? fmt(p.q0) + ' to ' + fmt(p.q1) : fmt(p.q)}</td></tr>`));
   $('mt').tBodies[0].innerHTML = rows.join('');
   allCases(Ly);
   if (!M.list.length) { $('diag').innerHTML = ''; $('mStats').innerHTML = ''; return; }
@@ -322,7 +372,7 @@ function render() {
     const up = Math.min(...results[1].parts.map(p => p.q), ...results[2].parts.map(p => p.q));
     $('mStats').innerHTML = stat('Left column, peak', fmt(pk(results[0])) + ' kN/m') + stat('Rafters, worst uplift', fmt(up) + ' kN/m') + stat('Right column, peak', fmt(pk(results[3])) + ' kN/m');
   } else {
-    const m = M.list[0], r = results[0], st = beamStats(r.samples, m.len);
+    const m = M.list[0], r = results[0], st = beamStats(r.samples, span(m));
     diagBeam(m, r, st);
     $('mStats').innerHTML = stat('Total force', fmt(st.W) + ' kN') + stat('Reactions', `${fmt(st.RA)} / ${fmt(st.RB)} kN`) + stat('Max moment', `${fmt(st.Mmax)} kNm`) + stat('at', `${st.xm.toFixed(2)} m`);
   }
@@ -337,7 +387,7 @@ function allCases(Ly) {
     const M = members(Ly); if (!M.list.length) return null;
     const res = M.list.map(m => integrate(m, 120, 60));
     const ext = r => r.samples.reduce((e, s) => Math.abs(s.q) > Math.abs(e) ? s.q : e, 0);
-    const vals = frame ? res.map(ext) : (() => { const r = res[0], q = r.samples.map(s => s.q), st = beamStats(r.samples, M.list[0].len); return [Math.max(...q), Math.min(...q), st.RA, st.RB, st.Mmax]; })();
+    const vals = frame ? res.map(ext) : (() => { const r = res[0], q = r.samples.map(s => s.q), st = beamStats(r.samples, span(M.list[0])); return [Math.max(...q), Math.min(...q), st.RA, st.RB, st.Mmax]; })();
     const rcl = d % 180 === 90 && !flat ? '–' : rc === 'neg' ? 'suction' : 'pressure';
     return { d, rc, cpi, label: [`${d}°`, rcl, (cpi > 0 ? '+' : '−') + Math.abs(cpi)], vals };
   })).filter(Boolean);
@@ -360,8 +410,9 @@ function allCases(Ly) {
 }
 document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { ls.type = b.dataset.mt; document.querySelectorAll('[data-mt]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 $('lform').addEventListener('input', () => { dims(); render(); }); $('lform').addEventListener('submit', e => e.preventDefault());
+$('xform').addEventListener('input', render); // girt, column and flange sizes change the end bay spans
 addEventListener('resize', () => T.state.page === 'loads' && render());
 T.hooks.push(() => { if (T.state.page === 'loads') render(); });
-window.LD = { layout, members, integrate, beamStats, ls, render, dims, parseList };
+window.LD = { yAt, xAt, ends, span, WALLS, gridX, colName, letter, bubbles, layout, members, integrate, beamStats, ls, render, dims, parseList };
 render();
 }
