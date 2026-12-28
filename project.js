@@ -6,8 +6,9 @@
   const $ = id => document.getElementById(id);
   const T = window.WT || {};
   const FORMAT = 'Wind_Action_Steel_Build_I project', EXT = '.wasb.json';
-  const DATA = ['wt-bldg', 'wt-struct', 'wt-site', 'wt-bc']; // the app's own saved inputs (not wt-unit, not keys)
-  const META = 'wt-proj', PEND = 'wt-proj-fields';
+  const DATA = ['wt-bldg', 'wt-struct', 'wt-walls', 'wt-site', 'wt-bc']; // the app's own saved inputs (not wt-unit, not keys)
+  const META = 'wt-proj', PEND = 'wt-proj-fields', WORK = 'wt-work';
+  const WORKF = ['vb0', 'cdir', 'cseason', 'secC', 'secR', 'secG', 'secW']; // inputs no other part of the app keeps when the page is loaded again
   const SKIP = new Set(['lmQ', 'lmStep', 'lmUnit', 'lmOffE', 'lmOffN', 'aiQ', 'locIn', 'aiImg']); // search boxes and map tools
   const S = window.AIShell || {};
   const say = (t, x, k) => S.message ? S.message(t, x, k) : Promise.resolve();
@@ -103,6 +104,7 @@
   }
   function applyFields(f) {
     let n = 0;
+    if (f.secP && !f.purSec && window.WCFG) { const s = WCFG.fromOld(f.secP); if (s) f = Object.assign({ purSteel: 'S355' }, f, { purSec: s }); } // projects up to v1.4.5
     fieldEls().forEach(e => {
       if (!(e.id in f)) return;
       const v = f[e.id];
@@ -125,6 +127,11 @@
   const userEdit = ev => { if (tracking && ev.isTrusted && ev.target.closest && ev.target.closest('.page') && ev.target.id && !SKIP.has(ev.target.id)) setDirty(true); };
   document.addEventListener('input', userEdit, true);
   document.addEventListener('change', userEdit, true);
+
+  // Up to v1.4.5 a refresh (or Safari unloading the tab) put these inputs back to their start values, even with a saved project open.
+  const keepWork = () => { if (tracking) ls.set(WORK, JSON.stringify(Object.fromEntries(WORKF.map(id => [id, $(id).value])))); };
+  document.addEventListener('input', keepWork);
+  document.addEventListener('change', keepWork);
 
   // ---------- the project button in the header ----------
   const pbtn = el('button', { type: 'button', class: 'projbtn', 'aria-label': 'Project menu' });
@@ -215,7 +222,7 @@
   // Switch the app to a project: write its data, then reload so every page starts from it.
   function start(m, storage, fields, unsaved) {
     tracking = false;
-    DATA.forEach(k => ls.del(k));
+    DATA.forEach(k => ls.del(k)); ls.del(WORK);
     Object.entries(storage || {}).forEach(([k, v]) => { if (DATA.includes(k) && typeof v === 'string') ls.set(k, v); });
     try { fields ? sessionStorage.setItem(PEND, JSON.stringify(fields)) : sessionStorage.removeItem(PEND); } catch (e) { /* ignore */ }
     meta = Object.assign(m, { dirty: !!unsaved }); keepMeta();
@@ -330,7 +337,7 @@
   // ---------- Close ----------
   function closeProject() {
     tracking = false;
-    DATA.forEach(k => ls.del(k)); meta = null; keepMeta();
+    DATA.forEach(k => ls.del(k)); ls.del(WORK); meta = null; keepMeta();
     try { sessionStorage.removeItem(PEND); } catch (e) { /* ignore */ }
     fresh();
   }
@@ -366,9 +373,10 @@
   const resync = () => document.querySelectorAll('.page [data-src]').forEach(m => { const src = $(m.dataset.src); if (src && m.value !== src.value) m.value = src.value; });
   resync(); window.addEventListener('pageshow', resync);
   let pend = null; try { pend = JSON.parse(sessionStorage.getItem(PEND) || 'null'); sessionStorage.removeItem(PEND); } catch (e) { pend = null; }
+  if (!pend) try { applyFields(JSON.parse(ls.get(WORK) || '{}')); } catch (e) { /* ignore */ }
   setTimeout(() => {
     if (pend) applyFields(pend);
     resync();
-    setTimeout(() => { tracking = true; if (meta && meta.dirty && !dirty) setDirty(true); }, 600);
+    setTimeout(() => { tracking = true; keepWork(); if (meta && meta.dirty && !dirty) setDirty(true); }, 600);
   }, 700);
 })();

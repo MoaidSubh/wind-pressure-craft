@@ -1,5 +1,5 @@
 // Start page: structure layout and member depths (mirrored with the Member loads page) and five geometry views
-// (3D, roof plan, long wall, end wall, frame section). Geometry only: no wind.
+// (3D, roof plan, side wall, end wall, frame section). Geometry only: no wind.
 {
 const $ = id => document.getElementById(id), T = WT, L = LD, DEG = Math.PI / 180;
 const SK = 'wt-struct';
@@ -22,7 +22,7 @@ mirrors.forEach(m => {
 L.dims();
 
 // ---------- shared drawing helpers ----------
-const COL = { bg: '#06222e', skin: 'rgba(160,200,215,.16)', edge: '#e3f4f9', frame: '#ff8a3d', purlin: '#4fe0f5', girt: '#7dff4d', wcol: '#ffd400', text: '#cfe6ee', mute: '#94b6c2' };
+const COL = { bg: '#06222e', skin: 'rgba(160,200,215,.16)', edge: '#e3f4f9', frame: '#ff8a3d', purlin: '#4fe0f5', girt: '#7dff4d', wcol: '#ffd400', brace: '#ff6bd5', sag: '#c9a7ff', block: '#a39482', text: '#cfe6ee', mute: '#94b6c2' };
 function ctx(cv) { const [w, h, d] = T.sizeCanvas(cv), g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = COL.bg; g.fillRect(0, 0, w, h); return [g, w, h]; }
 function fit(w, h, ex, ey, pad) { const sc = Math.min((w - 2 * pad) / ex, (h - 2 * pad - 18) / ey); return { sc, ox: (w - ex * sc) / 2, oy: (h + 18 + ey * sc) / 2 }; }
 function seg(g, a, b, col, lw, dash) { g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
@@ -31,15 +31,24 @@ function legend(g, w, items) { let x = 10; g.font = '12px Inter, sans-serif'; g.
 const mm = id => (parseFloat($(id).value) || 0) / 1000;
 
 // ---------- 3D view ----------
-const v3 = { yaw: -0.9, pitch: 0.45, dist: innerWidth < 500 ? 1.7 : 1.25 };
+const v3 = { yaw: -0.9, pitch: 0.45, dist: innerWidth < 500 ? 1.85 : 1.4 };
+// roof bracing panels across the width: at the wind columns of the end wall left and at the ridge
+const roofPanels = (P, Ly) => [...Ly.xs, P.B / 2].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.05);
 function members3D(P, R, Ly) {
   const a = P.alpha * DEG, out = [];
   for (const y of Ly.ys) out.push([[0, y, 0], [0, y, P.he], 'frame'], [[0, y, P.he], [P.B / 2, y, R.hr], 'frame'], [[P.B / 2, y, R.hr], [P.B, y, P.he], 'frame'], [[P.B, y, P.he], [P.B, y, 0], 'frame']);
   for (const s of Ly.ss) { const x = s * Math.cos(a), z = P.he + s * Math.sin(a); out.push([[x, 0, z], [x, P.L, z], 'purlin']); if (P.B - x > x + 1e-6) out.push([[P.B - x, 0, z], [P.B - x, P.L, z], 'purlin']); }
-  for (const z of Ly.zs) out.push([[0, 0, z], [0, P.L, z], 'girt'], [[P.B, 0, z], [P.B, P.L, z], 'girt']);
+  for (const [w, x] of [['x0', 0], ['xB', P.B]]) for (const z of Ly.zs[w]) out.push([[x, 0, z], [x, P.L, z], 'girt']);
+  // X-bracing: roof and side walls in the same bays, end walls each alone
+  for (const j of WCFG.picked('brS', Ly.ys.length - 1)) {
+    const y0 = Ly.ys[j - 1], y1 = Ly.ys[j], rp = roofPanels(P, Ly).map(x => [x, T.roofZ(x)]);
+    for (const x of [0, P.B]) out.push([[x, y0, 0], [x, y1, P.he], 'brace'], [[x, y1, 0], [x, y0, P.he], 'brace']);
+    for (let i = 1; i < rp.length; i++) { const [xa, za] = rp[i - 1], [xb, zb] = rp[i]; out.push([[xa, y0, za], [xb, y1, zb], 'brace'], [[xa, y1, za], [xb, y0, zb], 'brace']); }
+  }
+  for (const [w, id, y] of [['y0', 'brL', 0], ['yL', 'brR', P.L]]) { const X = Ly.xw(w); for (const j of WCFG.picked(id, X.length - 1)) { const a = X[j - 1], b = X[j]; out.push([[a, y, 0], [b, y, T.roofZ(b)], 'brace'], [[b, y, 0], [a, y, T.roofZ(a)], 'brace']); } }
   for (const y of [0, P.L]) {
     for (const x of Ly.xw(y ? 'yL' : 'y0').slice(1, -1)) out.push([[x, y, 0], [x, y, T.roofZ(x)], 'wcol']);
-    for (const z of Ly.zg) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; out.push([[xr, y, z], [P.B - xr, y, z], 'girt']); }
+    for (const z of Ly.zg[y ? 'yL' : 'y0']) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; out.push([[xr, y, z], [P.B - xr, y, z], 'girt']); }
   }
   return out;
 }
@@ -60,9 +69,16 @@ function draw3D(P, R, Ly) {
   // cladding faces, far ones first
   const faces = T.faces().map(f => ({ f, d: f.poly.reduce((s, q) => s + proj(q)[2], 0) / f.poly.length })).sort((a, b) => b.d - a.d);
   for (const { f } of faces) { const pts = f.poly.map(proj); g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fillStyle = COL.skin; g.fill(); }
+  for (const w of ['x0', 'xB', 'y0', 'yL']) { // concrete or block parts
+    const top = w[0] === 'x' ? P.he : R.hr, hb = Math.min(WCFG.wall(w).h, top); if (!hb) continue;
+    const xr = hb <= P.he ? 0 : (hb - P.he) / (R.hr - P.he) * P.B / 2, y = w === 'yL' ? P.L : 0, x = w === 'xB' ? P.B : 0;
+    const q = w[0] === 'x' ? [[x, 0, 0], [x, P.L, 0], [x, P.L, hb], [x, 0, hb]] : hb <= P.he ? [[0, y, 0], [P.B, y, 0], [P.B, y, hb], [0, y, hb]] : [[0, y, 0], [P.B, y, 0], [P.B, y, P.he], [P.B - xr, y, hb], [xr, y, hb], [0, y, P.he]];
+    g.beginPath(); q.map(proj).forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = 'rgba(163,148,130,.6)'; g.fill();
+  }
   for (const [a, b, t] of members3D(P, R, Ly)) seg(g, proj(a), proj(b), COL[t], t === 'frame' ? 2.5 : t === 'wcol' ? 2 : 1.2);
   for (const f of T.faces()) { const pts = f.poly.map(proj); g.strokeStyle = 'rgba(227,244,249,.5)'; g.lineWidth = 1; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.stroke(); }
-  legend(g, w, [[COL.frame, 'Frames'], [COL.purlin, 'Purlins'], [COL.girt, 'Girts'], [COL.wcol, 'Wind columns']]);
+  L.bubbles(g, Ly.ys.map((y, i) => [...proj([-size * 0.05, y, 0]).slice(0, 2), i + 1])); L.bubbles(g, L.gridX(Ly).map((x, i) => [...proj([x, -size * 0.05, 0]).slice(0, 2), L.letter(i)]));
+  legend(g, w, [[COL.frame, 'Frames'], [COL.purlin, 'Purlins'], [COL.girt, 'Girts'], [COL.wcol, 'Wind columns'], [COL.brace, 'X-bracing']]);
   label(g, `${P.B} × ${P.L} m, eave ${P.he} m, ridge ${R.hr.toFixed(2)} m`, w - 10, h - 10, COL.mute, 'right');
 }
 { // orbit + pinch on the 3D view
@@ -79,51 +95,67 @@ function draw3D(P, R, Ly) {
   cv.addEventListener('wheel', e => { e.preventDefault(); v3.dist = Math.max(0.9, Math.min(5, v3.dist * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
 }
 
-// ---------- roof plan (length across the screen, span up the screen) ----------
+// ---------- roof plan: grid 1, 2, 3 to the right, A, B, C downwards (side wall left at the top) ----------
+// The compass direction each wall faces, once the building is placed on the Site page.
+const faces = d => { const S = window.SITE; return S && S.site && S.site.lat != null ? ` (${S.comp(S.bearing(d))})` : ''; };
 function drawPlan(P, R, Ly) {
   const cv = $('gvPlan'); if (!cv.clientWidth) return;
-  const [g, w, h] = ctx(cv), a = P.alpha * DEG, { sc, ox, oy } = fit(w, h, P.L, P.B, 26);
-  const X = y => ox + y * sc, Y = x => oy - x * sc;
-  g.fillStyle = COL.skin; g.fillRect(X(0), Y(P.B), P.L * sc, P.B * sc);
+  const [g, w, h] = ctx(cv), a = P.alpha * DEG, sc = Math.min((w - 108) / P.L, (h - 112) / P.B), ox = (w - P.L * sc) / 2 + 10, oy = (h - P.B * sc) / 2 + 8;
+  const X = y => ox + y * sc, Y = x => oy + x * sc, gx = L.gridX(Ly);
+  for (const y of Ly.ys) seg(g, [X(y), Y(0) - 12], [X(y), Y(0)], COL.mute, 1);
+  for (const x of gx) seg(g, [X(0) - 12, Y(x)], [X(0), Y(x)], COL.mute, 1);
+  g.fillStyle = COL.skin; g.fillRect(X(0), Y(0), P.L * sc, P.B * sc);
   for (const s of Ly.ss) { const x = s * Math.cos(a); seg(g, [X(0), Y(x)], [X(P.L), Y(x)], COL.purlin, 1); seg(g, [X(0), Y(P.B - x)], [X(P.L), Y(P.B - x)], COL.purlin, 1); }
   seg(g, [X(0), Y(P.B / 2)], [X(P.L), Y(P.B / 2)], COL.edge, 1.5, [6, 4]);
   for (const y of Ly.ys) seg(g, [X(y), Y(0)], [X(y), Y(P.B)], COL.frame, 2.5);
-  g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.strokeRect(X(0), Y(P.B), P.L * sc, P.B * sc);
-  label(g, `${Ly.ys.length} frames, ${Ly.ys.length - 1} bays`, 10, 18);
-  label(g, `L = ${+P.L.toFixed(3)} m`, X(P.L / 2), Y(0) + 15, COL.mute, 'center');
-  label(g, `${Ly.ss.length} purlins per slope, ridge dashed`, w - 10, 18, COL.purlin, 'right');
+  for (let j = 1, n = WCFG.sag('roof'); j < Ly.ys.length; j++) { const a0 = L.yAt(Ly.ys[j - 1]); for (const d of WCFG.even(n, L.yAt(Ly.ys[j]) - a0)) seg(g, [X(a0 + d), Y(0)], [X(a0 + d), Y(P.B)], COL.sag, 1.3, [3, 3]); }
+  const rp = roofPanels(P, Ly);
+  for (const j of WCFG.picked('brS', Ly.ys.length - 1)) for (let i = 1; i < rp.length; i++) { const l = X(Ly.ys[j - 1]), r = X(Ly.ys[j]), t = Y(rp[i - 1]), b = Y(rp[i]); seg(g, [l, t], [r, b], COL.brace, 1.8); seg(g, [l, b], [r, t], COL.brace, 1.8); }
+  g.fillStyle = COL.wcol; for (const [xs, y] of [[Ly.xs, 0], [Ly.xsB, P.L]]) for (const x of xs.slice(1, -1)) g.fillRect(X(y) - 3, Y(x) - 3, 6, 6);
+  g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.strokeRect(X(0), Y(0), P.L * sc, P.B * sc);
+  L.bubbles(g, Ly.ys.map((y, i) => [X(y), Y(0) - 18, i + 1])); L.bubbles(g, gx.map((x, i) => [X(0) - 18, Y(x), L.letter(i)]));
+  const mid = Y(P.B / 2), side = (t, x, dir) => { g.save(); g.translate(x, mid); g.rotate(dir * Math.PI / 2); label(g, t, 0, 0, '#ffd1e3', 'center'); g.restore(); };
+  label(g, L.WALLS.x0 + faces(0), X(P.L / 2), Y(0) - 34, '#ffd1e3', 'center'); label(g, L.WALLS.xB + faces(180), X(P.L / 2), Y(P.B) + 17, '#ffd1e3', 'center');
+  side(L.WALLS.y0 + faces(90), X(0) - 34, -1); side(L.WALLS.yL + faces(270), X(P.L) + 16, 1);
+  label(g, `${Ly.ys.length} frames, L = ${+P.L.toFixed(3)} m`, 10, h - 8, COL.mute); label(g, `${Ly.ss.length} purlins per slope`, w - 10, h - 8, COL.purlin, 'right');
 }
 
-// ---------- long wall elevation ----------
-function drawSide(P, R, Ly) {
-  const cv = $('gvSide'); if (!cv.clientWidth) return;
-  const [g, w, h] = ctx(cv), { sc, ox, oy } = fit(w, h, P.L, P.he, 26), X = y => ox + y * sc, Y = z => oy - z * sc;
+// ---------- side wall elevation ----------
+function drawSide(P, R, Ly, wall) {
+  const cv = $(wall === 'x0' ? 'gvSide' : 'gvSideR'), W = WCFG.wall(wall), hb = Math.min(W.h, P.he); if (!cv.clientWidth) return;
+  const [g, w, h] = ctx(cv), { sc, ox, oy } = fit(w, h, P.L, P.he, 30), X = y => ox + y * sc, Y = z => oy - z * sc;
   const dc = Math.max(1.5, mm('cd') * sc);
   g.fillStyle = COL.skin; g.fillRect(X(0), Y(P.he), P.L * sc, P.he * sc);
-  for (const z of Ly.zs) seg(g, [X(0), Y(z)], [X(P.L), Y(z)], COL.girt, 1.2);
+  if (hb) { g.fillStyle = COL.block; g.fillRect(X(0), Y(hb), P.L * sc, hb * sc); }
+  for (const z of Ly.zs[wall]) seg(g, [X(0), Y(z)], [X(P.L), Y(z)], COL.girt, 1.2);
+  if (hb < P.he - 0.05) for (let j = 1, n = WCFG.sag('wall'); j < Ly.ys.length; j++) { const a0 = L.yAt(Ly.ys[j - 1]); for (const d of WCFG.even(n, L.yAt(Ly.ys[j]) - a0)) seg(g, [X(a0 + d), Y(hb)], [X(a0 + d), Y(P.he)], COL.sag, 1.3, [3, 3]); }
+  for (const j of WCFG.picked('brS', Ly.ys.length - 1)) { const l = X(Ly.ys[j - 1]), r = X(Ly.ys[j]); seg(g, [l, Y(0)], [r, Y(P.he)], COL.brace, 1.8); seg(g, [r, Y(0)], [l, Y(P.he)], COL.brace, 1.8); }
   g.fillStyle = COL.frame; for (const y of Ly.ys) g.fillRect(X(y) - dc / 2, Y(P.he), dc, P.he * sc);
   g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.strokeRect(X(0), Y(P.he), P.L * sc, P.he * sc);
   seg(g, [X(0) - 8, Y(0)], [X(P.L) + 8, Y(0)], COL.mute, 1);
-  label(g, `${Ly.zs.length} girt levels`, 10, 18, COL.girt);
-  label(g, `L = ${+P.L.toFixed(3)} m, eave ${P.he} m`, w - 10, 18, COL.mute, 'right');
+  L.bubbles(g, Ly.ys.map((y, i) => [X(y), Y(0) + 16, i + 1]));
+  label(g, `${L.WALLS[wall]}${faces(wall === 'x0' ? 0 : 180)}: ${Ly.zs[wall].length} girt levels`, 10, 18, COL.girt);
+  if (hb) label(g, `${W.kind} part ${hb} m`, w - 10, 18, COL.block, 'right');
+  label(g, `L = ${+P.L.toFixed(3)} m, eave ${P.he} m`, w - 10, h - 8, COL.mute, 'right');
 }
 
 // ---------- end wall elevation ----------
-function drawEnd(P, R, Ly) {
-  const cv = $('gvEnd'); if (!cv.clientWidth) return;
-  const [g, w, h] = ctx(cv), { sc, ox, oy } = fit(w, h, P.B, R.hr, 26), X = x => ox + x * sc, Y = z => oy - z * sc;
+function drawEnd(P, R, Ly, wall) {
+  const cv = $(wall === 'y0' ? 'gvEnd' : 'gvEndR'), W = WCFG.wall(wall), hb = Math.min(W.h, R.hr), cols = Ly.xw(wall); if (!cv.clientWidth) return;
+  const [g, w, h] = ctx(cv), { sc, ox, oy } = fit(w, h, P.B, R.hr, 34), X = x => ox + x * sc, Y = z => oy - z * sc;
   const out = [[0, 0], [0, P.he], [P.B / 2, R.hr], [P.B, P.he], [P.B, 0]];
   g.beginPath(); out.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.closePath(); g.fillStyle = COL.skin; g.fill();
-  for (const z of Ly.zg) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; seg(g, [X(xr), Y(z)], [X(P.B - xr), Y(z)], COL.girt, 1.2); }
+  if (hb) { g.save(); g.clip(); g.fillStyle = COL.block; g.fillRect(X(0), Y(hb), P.B * sc, hb * sc); g.restore(); }
+  for (const z of Ly.zg[wall]) { const xr = z <= P.he ? 0 : (z - P.he) / (R.hr - P.he) * P.B / 2; seg(g, [X(xr), Y(z)], [X(P.B - xr), Y(z)], COL.girt, 1.2); }
   const dw = Math.max(1.5, mm('wd') * sc), dc = Math.max(1.5, mm('cd') * sc);
-  g.fillStyle = COL.wcol; for (const x of Ly.xs.slice(1, -1)) { const zt = T.roofZ(x); g.fillRect(X(x) - dw / 2, Y(zt), dw, zt * sc); }
-  // right (back) end wall columns, dashed where they differ from the left (front) wall
-  for (const x of Ly.xsB.slice(1, -1)) if (!Ly.xs.some(v => Math.abs(v - x) < 0.01)) { const zt = T.roofZ(x); g.strokeStyle = '#ff6bd5'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.strokeRect(X(x) - dw / 2, Y(zt), dw, zt * sc); g.setLineDash([]); }
+  for (const j of WCFG.picked(wall === 'y0' ? 'brL' : 'brR', cols.length - 1)) { const l = cols[j - 1], r = cols[j]; seg(g, [X(l), Y(0)], [X(r), Y(T.roofZ(r))], COL.brace, 1.8); seg(g, [X(r), Y(0)], [X(l), Y(T.roofZ(l))], COL.brace, 1.8); }
+  g.fillStyle = COL.wcol; for (const x of cols.slice(1, -1)) { const zt = T.roofZ(x); g.fillRect(X(x) - dw / 2, Y(zt), dw, zt * sc); }
   g.fillStyle = COL.frame; g.fillRect(X(0), Y(P.he), dc, P.he * sc); g.fillRect(X(P.B) - dc, Y(P.he), dc, P.he * sc);
   g.beginPath(); out.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.closePath(); g.strokeStyle = COL.edge; g.lineWidth = 1.5; g.stroke();
-  label(g, `Left end wall: ${Math.max(0, Ly.xs.length - 2)} wind columns`, 10, 18, COL.wcol);
-  if (Ly.xsB.slice(1, -1).some(x => !Ly.xs.some(v => Math.abs(v - x) < 0.01)) || Ly.xsB.length !== Ly.xs.length) label(g, `Right end wall (dashed): ${Math.max(0, Ly.xsB.length - 2)}`, w - 10, 18, '#ff6bd5', 'right');
-  label(g, `B = ${+P.B.toFixed(3)} m`, X(P.B / 2), Y(0) + 15, COL.mute, 'center');
+  label(g, `${L.WALLS[wall]}${faces(wall === 'y0' ? 90 : 270)}: ${Math.max(0, cols.length - 2)} wind columns`, 10, 18, COL.wcol);
+  if (hb) label(g, `${W.kind} part ${+hb.toFixed(2)} m`, w - 10, 18, COL.block, 'right');
+  L.bubbles(g, cols.map(x => [X(x), Y(0) + 15, L.colName(Ly, x)]));
+  label(g, `B = ${+P.B.toFixed(3)} m`, X(P.B / 2), Y(0) + 36, COL.mute, 'center');
 }
 
 // ---------- frame section: skin, member depths and centrelines ----------
@@ -149,11 +181,11 @@ function drawFrame(P, R) {
   g.setLineDash([6, 4]); g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.beginPath();
   [[xL, 0], [xL, zE], [P.B / 2, zR], [P.B - xL, zE], [P.B - xL, 0]].forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); g.setLineDash([]);
   label(g, `Column ${Math.round(dc * 1000)} mm, rafter ${Math.round(dr * 1000)} mm`, 10, 18, COL.frame);
-  label(g, `girt ${Math.round(hg * 1000)}, purlin ${Math.round(hp * 1000)} mm; centreline dashed`, w - 10, 18, COL.mute, 'right');
+  label(g, `girt ${Math.round(hg * 1000)}, purlin ${Math.round(hp * 1000)} mm; centreline dashed`, w - 10, h - 8, COL.mute, 'right');
   label(g, `${$('base').value === 'fixed' ? 'Fixed' : 'Pinned'} bases`, X(P.B / 2), Y(0) + 15, COL.mute, 'center');
 }
 
-// ---------- draw all five ----------
+// ---------- draw all views ----------
 let queued = false;
 function draw() {
   if (queued) return; queued = true;
@@ -162,7 +194,8 @@ function draw() {
     if (T.state.page !== 'home' || !T.R) return;
     const P = T.P, R = T.R, Ly = L.layout();
     $('hBayNote').textContent = Ly.note;
-    drawPlan(P, R, Ly); drawSide(P, R, Ly); drawEnd(P, R, Ly); drawFrame(P, R); draw3D(P, R, Ly);
+    drawPlan(P, R, Ly); WCFG.chips(Ly, L.colName);
+    drawSide(P, R, Ly, 'x0'); drawSide(P, R, Ly, 'xB'); drawEnd(P, R, Ly, 'y0'); drawEnd(P, R, Ly, 'yL'); drawFrame(P, R); draw3D(P, R, Ly);
   });
 }
 T.hooks.push(draw);

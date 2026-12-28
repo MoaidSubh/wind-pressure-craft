@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.5.0';
 const state = { catDir: { 0: '', 90: '', 180: '', 270: '' }, dir: 0, roofCase: 'neg', cpi: 0.2, field: 'speed', yaw: -0.9, pitch: 0.5, dist: innerWidth < 500 ? 2.2 : 1.55, view: 'v3d', page: 'home' };
 let P, R, pieces = [];
 
@@ -243,7 +243,7 @@ function setupTunnel() {
   if (state.dir % 180 === 0) tun.setShape((x, y) => y <= roofZ(x), P.B, R.hr);
   else tun.setShape((x, y) => y <= R.hr, P.L, R.hr);
   parts = Array.from({ length: 900 }, () => seed(Math.random() * NX));
-  $('tunInfo').textContent = (state.dir % 180 === 0 ? 'Section across the span, wind on the long wall' : 'Section along the ridge, wind on the gable') + (state.dir >= 180 ? ` (θ = ${state.dir}°, the mirror image of θ = ${state.dir - 180}°, drawn from the left)` : '');
+  $('tunInfo').textContent = (state.dir % 180 === 0 ? 'Section across the span, wind on the side wall' : 'Section along the ridge, wind on the end wall') + (state.dir >= 180 ? ` (θ = ${state.dir}°, the mirror image of θ = ${state.dir - 180}°, drawn from the left)` : '');
 }
 function seed(x) { return [x, 1 + Math.random() * (NY - 2)]; }
 function cmapSpeed(t) { t = Math.max(0, Math.min(1, t)); const s = [[0, [6, 26, 40]], [0.55, [12, 92, 120]], [0.8, [40, 180, 210]], [1, [220, 250, 255]]]; for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const k = (t - s[i - 1][0]) / (s[i][0] - s[i - 1][0]); return s[i - 1][1].map((c, j) => c + k * (s[i][1][j] - c)); } return s[3][1]; }

@@ -224,12 +224,19 @@ $('apply').onclick = () => {
   $('applyMsg').textContent = `Applied: v_b,0 = ${showV(v)}${unit === 'kmh' ? ' (' + v.toFixed(2) + ' m/s)' : ''}, terrain ${[0, 90, 180, 270].map(d => `${d}°: ${T.state.catDir[d] || $('scat').value}`).join(', ')}. Pressures and member loads now use these values.`;
   save();
 };
-function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, cc: site.country, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, asV: $('asV').value, asU: $('asU').value, asR: $('asR').value, cname: $('cname').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value) })); } catch (e) {} }
+function save() { try { localStorage.setItem('wt-site', JSON.stringify({ lat: site.lat, lng: site.lng, cc: site.country, na: $('na').value, zone: $('zone').value, alt: $('alt').value, vmap: $('vmap').value, gust: $('gust').value, gtype: $('gtype').value, vsrc: $('vsrc').value, asV: $('asV').value, asU: $('asU').value, asR: $('asR').value, cname: $('cname').value, cust: $('cust').value, ctype: $('ctype').value, orient: $('orient').value, scat: $('scat').value, cd: [0, 90, 180, 270].map(d => $('cd' + d).value), ax: site.oldEnds ? 1 : 2 })); } catch (e) {} }
+function endsNote() {
+  const e = $('endsNote'); e.hidden = !site.oldEnds; if (!site.oldEnds) return;
+  $('endsSwap').onclick = () => { const a = $('cd90').value, b = $('cd270').value; site.oldEnds = false; $('cd90').value = b; $('cd270').value = a; T.state.catDir[90] = b; T.state.catDir[270] = a; T.update(); save(); endsNote(); };
+  $('endsKeep').onclick = () => { site.oldEnds = false; save(); endsNote(); };
+}
 function restore() {
   let s; try { s = JSON.parse(localStorage.getItem('wt-site') || 'null'); } catch (e) {}
   if (!s) { naUI(); return; }
   for (const k of ['alt', 'vmap', 'gust', 'gtype', 'vsrc', 'asV', 'asU', 'asR', 'cname', 'cust', 'ctype', 'orient', 'scat']) if (s[k] != null) $(k).value = s[k];
   if (s.cd) [0, 90, 180, 270].forEach((d, i) => { $('cd' + d).value = s.cd[i] || ''; T.state.catDir[d] = s.cd[i] || ''; });
+  // Saved before the end walls were corrected on the map, with different terrain at the two ends: ask.
+  site.oldEnds = s.ax !== 2 && !!s.cd && (s.cd[1] || s.scat) !== (s.cd[3] || s.scat); endsNote();
   if (s.na) $('na').value = s.na; naUI(); if (s.zone) $('zone').value = s.zone; calcV();
   if (s.gust) $('gust').dataset.touched = 1;
   if (s.cname) $('cname').dataset.touched = 1;
@@ -239,9 +246,11 @@ function restore() {
   T.update();
 }
 // ---------- terrain suggestion ----------
-const DIRS = [0, 90, 180, 270], NAMES = { 0: 'left long wall', 90: 'front gable', 180: 'right long wall', 270: 'back gable' };
+const DIRS = [0, 90, 180, 270], NAMES = { 0: 'side wall left', 90: 'end wall left', 180: 'side wall right', 270: 'end wall right' };
 const comp = b => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((b % 360) + 360) % 360 / 45) % 8];
-const bearing = d => (((parseFloat($('orient').value) || 0) + d) % 360 + 360) % 360;
+// Seen from above, with the side wall left to the west, the end wall left (grid 1) is to the south: the same building as in the 3D view,
+// the Member loads plan and the exported files. (Up to v1.4.5 the two end walls were exchanged on the map.)
+const bearing = d => (((parseFloat($('orient').value) || 0) - d) % 360 + 360) % 360;
 function orientUI() {
   $('orientTxt').innerHTML = DIRS.map(d => `θ ${d}° (${NAMES[d]}): wind from <b>${bearing(d)}° ${comp(bearing(d))}</b>`).join('<br>');
   DIRS.forEach(d => { const l = $('cd' + d).parentElement; l.firstChild.textContent = `θ = ${d}°, ${NAMES[d]}, from ${comp(bearing(d))} `; });
