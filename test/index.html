@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<script src="test-copy.js?v=1.6.0t"></script>
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TEST Wind">
+<meta name="theme-color" content="#1F3864">
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="ai-shell.css?v=1.6.0">
+<title>Wind_Action_Steel_Build_I</title>
+<meta name="claude:search" content="Wind_Action_Steel_Build_I: an iPad-friendly wind tunnel and Eurocode EN 1991-1-4 wind load app for clear-span pre-engineered steel buildings with a gable roof. A start page explains the app; a pressures page shows a 3D model coloured by zone pressure, a live 2D flow simulation with vortices and a pen sketch pad; a member loads page draws frames, end wall wind columns, purlins and girts on plan or elevation with their tributary strips, line loads, reactions and moments.">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.6.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0b3040);--ink:light-dark(#06222e,#e3f4f9);--mute:light-dark(#47636e,#94b6c2);--line:light-dark(#b9dbe6,#1d4a5c);--acc:#ff2e7e;--flow:light-dark(#0a7fa0,#4fe0f5);--stage:#06222e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(24px,3.2vw,36px)}h2{font-size:20px;margin-bottom:10px}
+header.apphead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:10px 18px 8px}
+header.apphead p{margin:0;color:var(--mute);font-size:14px}
+.stagewrap{background:var(--stage);border-radius:14px;overflow:hidden;position:relative;color:#e3f4f9}
+.tabs{display:flex;gap:6px;padding:8px;flex-wrap:wrap;background:#0b3040}
+.tabs button{background:transparent;color:#cfe9f1;border:1px solid #1d4a5c;border-radius:10px;min-height:44px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:#4fe0f5;color:#06222e;border-color:#4fe0f5}
+.view{display:none;position:relative}.view.on{display:block}
+canvas{display:block;width:100%;touch-action:none}
+#c3d{height:min(62vh,640px)}#ctun{aspect-ratio:300/120;background:#06222e}
+#vtun .hud,#vsk .hud{position:static;padding:10px 12px 12px}#csk{height:min(56vh,560px);background:#0a2a38;cursor:crosshair}
+.hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.chip{background:rgba(6,34,46,.82);border:1px solid #1d4a5c;border-radius:10px;padding:6px 10px;font-size:14px;color:#e3f4f9}
+.seg{display:inline-flex;border:1px solid #1d4a5c;border-radius:10px;overflow:hidden;background:rgba(6,34,46,.82)}
+.seg button{background:transparent;border:0;color:#cfe9f1;min-height:44px;padding:0 12px;font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#4fe0f5;color:#06222e}
+.legend{position:absolute;top:12px;right:12px;width:190px;font-size:13px}
+.bar{height:10px;border-radius:5px;background:linear-gradient(90deg,#2f6bff,#8fd3ff,#f4f7f8,#ffb08a,#ff2e3e)}
+.legend div:last-child{display:flex;justify-content:space-between;color:#94b6c2}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input,select{font:16px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{font:700 34px "Space Grotesk",sans-serif;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.kpis div span{display:block;font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:600;color:var(--mute)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.btn{min-height:44px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:600 15px Inter,sans-serif;padding:0 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+details{font-size:14px}details summary{cursor:pointer;font-weight:600;min-height:32px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0}dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#frameSvg{width:100%;height:auto;display:block}
+.skbar{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+
+nav.pages{display:flex;gap:6px;flex-wrap:wrap}
+nav.pages a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;border:1px solid var(--line);background:var(--panel)}
+nav.pages a[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.page{display:none}.page.on{display:block}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding:10px 18px 24px;max-width:1300px;margin:0 auto}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h2{font-size:clamp(30px,4vw,48px);margin-bottom:14px}
+.hero p{font-size:17px;max-width:62ch}
+.hero svg{width:100%;height:auto;border-radius:14px;background:#06222e}
+.steps3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:0 18px 18px;max-width:1300px;margin:0 auto}
+.steps3 .card h3{font-size:20px;margin-bottom:8px}.steps3 .card p{margin:0 0 12px}
+.steps3 .card a{color:var(--acc);font-weight:600}
+.limits{max-width:1300px;margin:0 auto;padding:0 18px 30px}
+.limits ul{margin:6px 0 0;padding-left:20px}
+.lcbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.lcbar .seg{background:var(--panel);border-color:var(--line)}.lcbar .seg button{color:var(--ink)}
+.lcbar .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lcbar .seg{flex-wrap:wrap}
+tr.gov td{font-weight:600}td.g{color:var(--acc)}#allc tbody tr{cursor:pointer}
+.lcbar span{font-size:13px;color:var(--mute)}
+.lgrid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;padding:0 14px 14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+#cplan{height:auto;aspect-ratio:16/9;background:#06222e;border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0}
+.stats div span{display:block;font-size:13px;color:var(--mute)}.stats b{font:700 24px "Space Grotesk",sans-serif}
+#diag{width:100%;height:auto;display:block;color:var(--ink)}
+.press-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:0 14px 14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.press-main{grid-template-columns:minmax(0,1fr)}}
+/* era */.erabox{border:2px solid #0e7c9a;border-radius:12px;padding:10px 12px;margin-top:12px;background:rgba(14,124,154,.05)}.cmp2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.cmp2>div{background:var(--panel);border-radius:10px;padding:8px 10px;border:1px solid #c9d6db}.cmp2 b{font-size:20px;display:block}.cmp2 span{font-size:12px;color:#55707a}.eratab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.eratab td{padding:3px 4px;border-bottom:1px solid #e1e9ec}.eratab td:last-child{text-align:right;font-weight:600}.eratab.tai td:last-child{text-align:left;font-weight:400}.eratab.tai td{vertical-align:top}
+#lmap{width:100%;height:min(66vh,620px);border-radius:10px;z-index:0}.lmbar{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.lmbar input{flex:1;min-width:180px}#lmRes{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.lmr{text-align:left;border:1px solid #c9d6db;background:var(--panel);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}.lmpick{border:2px solid #1e88ff;border-radius:12px;padding:10px 12px;margin-top:8px;background:rgba(30,136,255,.06)}
+#map{display:block;width:100%;height:min(66vh,620px);background:#bfe3ee;border-radius:10px;touch-action:none;cursor:crosshair}
+#map path{fill:#fbfbf2;stroke:#7a8f97;stroke-width:var(--sw,.6)}#map path.sel{fill:#ffd6e6}
+.mapb{min-width:44px;background:var(--panel)!important;font-size:18px}
+.aicard{border:2px solid #0e7c9a}#aiQ{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #b9dbe5;background:#eaf6fa}.aires{border:1px solid #b9dbe5;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;line-height:1.5}.aires a{word-break:break-all}
+.sug{border:2px solid #ff2e7e;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:rgba(255,46,126,.06);font-size:14px;line-height:1.45}.sug b.v{font-size:20px}.sug .flag{display:inline-block;background:#ffb020;color:#1a1200;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700;margin-left:6px}.tsug{display:inline-block;align-self:flex-start;background:#e6f6ec;color:#0d5a2a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;margin-left:4px}.flash{animation:fl 1.2s}@keyframes fl{0%{box-shadow:0 0 0 4px #ff2e7e}100%{box-shadow:0 0 0 0 transparent}}
+.sgrid{grid-template-columns:minmax(0,1fr) 380px}@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.lc-wrap{max-width:1500px;margin:0 auto;padding:0 14px 10px}
+
+/* function groups: own frame colour and big coloured title */
+.g-site{--g:#1c6dd0}.g-ai{--g:#0b8a8f}.g-wind{--g:#e8590c}.g-terr{--g:#2b8a3e}.g-bldg{--g:#7048e8}.g-res{--g:#d6336c}.g-loads{--g:#a0522d}.g-exp{--g:#495057}.g-set{--g:#3b5bdb}
+.grp{border:3px solid var(--g)!important;border-top-width:10px!important}
+.gt{font-size:24px!important;color:var(--g)!important;letter-spacing:.2px;margin:0 0 10px!important;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gt .ibtn{margin-left:auto}
+.ibtn{width:36px;height:36px;min-height:36px;border-radius:50%;border:2px solid var(--g,var(--acc));background:var(--panel);color:var(--g,var(--acc));font:700 18px Georgia,serif;cursor:pointer;padding:0;flex:none}
+.activeai{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:rgba(11,138,143,.08)}
+.activeai b.on{background:#0b8a8f;color:#fff;border-radius:8px;padding:3px 10px}.activeai b.off{background:#c4124f;color:#fff;border-radius:8px;padding:3px 10px}
+dialog.info{max-width:min(640px,92vw);border:0;border-top:10px solid var(--g,#0b8a8f);border-radius:14px;padding:18px 20px;background:var(--panel);color:var(--ink);box-shadow:0 10px 40px #0006}
+dialog.info::backdrop{background:#0008}dialog.info h3{font-size:22px;color:var(--g,#0b8a8f);margin:0 0 10px}dialog.info p{font-size:16px;line-height:1.55;margin:0 0 10px}
+#busy{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#06222e;color:#fff;border-radius:999px;padding:10px 20px;font:600 16px Inter,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0005}
+#busy .hg{display:inline-block;font-size:22px;animation:hg 1.6s ease-in-out infinite}@keyframes hg{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+body.isbusy{cursor:wait}
+
+.vres{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:rgba(232,89,12,.08);margin-bottom:6px}.vres>span:first-child{font-size:14px;color:var(--mute)}#vSrcTxt{font-size:14px;font-weight:600;color:#e8590c}
+.wstep{display:flex;align-items:center;gap:8px;font-weight:600;margin:14px 0 6px}.wstep b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;font-size:14px;flex:none}
+.srcseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.srcseg button{min-height:52px;border-radius:12px;border:2px solid #e8590c;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer;padding:4px 8px}.srcseg button[aria-pressed=true]{background:#e8590c;color:#fff}
+.btn.ghost{background:var(--acc);color:#fff;border:0}
+.ibtn{background:#2b8a3e!important;border-color:#2b8a3e!important;color:#fff!important}
+
+.vopt{border:2px solid #f3c4a8;border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--panel)}.vopt.sel{border-color:#e8590c;background:rgba(232,89,12,.06);box-shadow:0 0 0 2px #e8590c inset}
+.vpick{flex-direction:row!important;align-items:center;gap:10px!important;font:700 17px Inter,sans-serif!important;color:var(--ink)!important;margin-bottom:8px;cursor:pointer}.vpick input{width:24px;height:24px;min-height:24px;accent-color:#e8590c;flex:none}
+.vbox{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg)}.vbox b{font:700 24px "Space Grotesk",sans-serif}.vbox span:last-child{font-size:13px;color:var(--mute)}
+.urow{display:flex;align-items:center;gap:10px;font-weight:600}.useg{display:inline-flex;border:2px solid #e8590c;border-radius:10px;overflow:hidden}.useg button{min-height:40px;min-width:64px;border:0;background:var(--panel);color:#e8590c;font:600 15px Inter,sans-serif;cursor:pointer}.useg button[aria-pressed=true]{background:#e8590c;color:#fff}
+#newver{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#06222e;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;font:600 15px Inter,sans-serif;box-shadow:0 6px 24px #0006}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.orirow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-weight:600}.orirow .btn{min-height:40px;padding:0 10px}.orirow input{flex:1;min-width:120px;min-height:32px;padding:0}.orirow b{min-width:64px}
+#lmap.lowz .blab{display:none}.blab{transform:translate(-50%,-50%);background:#06222eDD;color:#fff;border:2px solid;border-radius:8px;padding:1px 6px;font:700 12px Inter,sans-serif;white-space:nowrap;width:max-content}
+.steps3b{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.steps3b .btn{min-height:50px;font-size:16px}.btn.ok{background:#2b8a3e}.btn:disabled{opacity:.4;cursor:not-allowed}#lmLocate.on{box-shadow:0 0 0 4px #ffd400}
+.locked{position:relative;opacity:.5;pointer-events:none}.locked::after{content:"Accept the building location on the map first";position:absolute;inset:0;display:grid;place-items:center;font:700 17px Inter,sans-serif;color:#06222e;background:rgba(255,255,255,.35);border-radius:12px;text-align:center;padding:20px}
+.bcent div{width:14px;height:14px;border-radius:50%;background:#7048e8;border:3px solid #fff;box-shadow:0 1px 4px #0008}#lmap.lowz .bcent div{width:18px;height:18px}
+.orirow .inl{flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.orirow .inl input{width:86px;min-height:40px;flex:none;padding:0 8px}.orirow select{width:auto;min-height:40px}#lmMove.on{background:#7048e8}
+.grid .wide{grid-column:1/-1}input.ro{background:#eef1f3;color:var(--ink);border-style:dashed}.bayhelp{font-size:13px}
+@media (max-width:640px){
+ .shell-header{gap:6px 8px;padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+ .shell-logo{height:26px}.shell-title{flex:1 1 0;min-width:0}.shell-title b{font-size:14px;white-space:normal;line-height:1.2;word-break:break-word}.shell-title small{display:none}
+ .shell-badge{width:46px;height:46px;font-size:10px}
+ .shell-buttons{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .shell-buttons::-webkit-scrollbar{display:none}.shell-buttons .shell-btn{flex:none;padding:0 12px;font-size:14px}
+ .shell-reg{display:none}
+ header.apphead{padding:8px 8px 4px}nav.pages{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}nav.pages::-webkit-scrollbar{display:none}nav.pages a{flex:none;padding:0 14px}
+ .limits{margin-left:8px!important;margin-right:8px!important}
+}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.hgrid .card{margin:0}
+.wrow{border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px;margin:0 0 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}.wrow legend{font-weight:700;padding:0 6px}select:disabled,input:disabled{opacity:.5}.brh{font-size:17px;margin:14px 0 6px}.brrow{display:flex;gap:10px;align-items:center;margin:0 0 8px;flex-wrap:wrap}.brrow>span{width:150px;font-weight:600;font-size:15px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chipb{min-height:44px;min-width:56px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}.chipb[aria-pressed=true]{background:#b0147a;border-color:#b0147a;color:#fff}
+.geo5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.geo5 figure{margin:0}.geo5 .g3{grid-column:1/-1}
+.geo5 canvas{background:#06222e;border-radius:12px}#gv3d{height:min(52vh,520px)}.gv2{aspect-ratio:16/10;height:auto}
+.geo5 figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+@media (max-width:640px){.geo5{grid-template-columns:1fr}}
+.shell-logo{height:36px;width:auto;flex:none}
+#shell{position:sticky;top:0;z-index:900}
+.projbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:60vw;padding:0 16px;border:0;border-radius:12px;background:#1c7ed6;color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+.projbtn:active{filter:brightness(.85)}
+.projbtn .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.projbtn .pd{color:#ffd43b;font-size:13px}
+.projbox{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;border-left:6px solid #1F3864}
+.projbox .pt{font:700 18px Inter,sans-serif;color:#1F3864;flex:1 1 100%}.projbox .pk{font-size:14px;color:#5b6b80}.projbox .pv{font-size:15px;font-weight:600;word-break:break-all}
+.projbox .pf{display:flex;flex-direction:column}.projbox .warn{color:#e8590c}
+.projbox .pl{flex:1 1 320px;gap:3px}.projpath{font-size:16px;min-height:40px;padding:0 10px;border:1px solid #b8c4d6;border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
+.projext{font:700 17px ui-monospace,Menlo,monospace;background:#eef3fb;border:1px solid #b8c4d6;border-radius:8px;padding:6px 10px;display:inline-block}
+.projinfo{margin:4px 0;font-size:15px}.projlab{display:flex;flex-direction:column;gap:6px;font-weight:600}.projlab input{font-size:16px;min-height:44px;padding:0 10px;border:1px solid #b8c4d6;border-radius:10px}
+.projlist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#projflash{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;background:#2b8a3e;color:#fff;border-radius:12px;padding:10px 18px;font:600 15px Inter,sans-serif;box-shadow:0 6px 24px #0005}
+@media (max-width:640px){.projbtn{max-width:100%;min-height:40px;font-size:14px}}
+
+.shell-dialog .check{flex-direction:row;font-size:15px}
+.shell-dialog label{font-size:15px}
+.bcent div{margin:7px}.bcent.mv div{width:28px!important;height:28px!important;margin:0;background:#7048e8;box-shadow:0 0 0 6px #7048e855}
+/* phones (Galaxy S23 360 px, iPhone 16 393 px): smaller type, tighter boxes; inputs stay 16 px so iOS does not zoom */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:480px){
+ .lgrid>*,.lgrid aside{min-width:0}.scroll{overflow-x:auto;max-width:100%}
+ body{font-size:14px;line-height:1.4}
+ h2{font-size:17px}h3{font-size:15px!important}
+ .gt{font-size:18px!important;margin:0 0 6px!important}
+ .card{padding:10px;border-radius:12px}
+ .limits,.card{margin-bottom:10px!important}
+ label{font-size:12px;gap:2px}
+ input,select{min-height:40px;padding:0 8px;border-radius:8px}
+ .grid,.grid4{gap:8px}
+ .btn{font-size:14px;padding:0 12px;min-height:40px}
+ .note,.lcbar span,.kpis div span,.stats div span{font-size:12px}
+ table{font-size:12px}th,td{padding:4px 6px}
+ .seg button,.tabs button{font-size:13px;padding:0 9px;min-height:40px}
+ .ibtn{width:30px;height:30px;min-height:30px;font-size:15px}
+ .big{font-size:26px}.stats b,.vbox b{font-size:19px}
+ .vpick{font-size:15px!important}.srcseg button,.useg button{font-size:13px;min-height:40px}
+ .wstep{margin:10px 0 4px}.vres>span:first-child,#vSrcTxt{font-size:12px}
+ .orirow{gap:4px;font-size:13px}.orirow .btn{min-height:36px;padding:0 8px;font-size:13px}.orirow .inl input{width:70px}
+ .lmbar input{min-width:0;flex:1 1 100%}
+ .hgrid{padding:0!important;gap:10px}
+ nav.pages a{min-height:38px;padding:0 12px;font-size:14px}
+ .legend{width:150px;font-size:11px;top:8px;right:8px}.chip{font-size:12px;padding:4px 8px}
+ .activeai{font-size:14px}.aires{font-size:13px}.sug{font-size:13px}
+ details{font-size:13px}
+ dialog.info h3{font-size:18px}dialog.info p{font-size:14px}
+ #busy{font-size:14px;padding:8px 14px}
+ #lmap{height:55vh}#gv3d{height:42vh}#c3d{height:52vh}
+ .geo5 figcaption{font-size:11px}
+ .shell-header{gap:4px 6px}.shell-logo{height:22px}.shell-title b{font-size:13px}
+ .shell-badge{width:40px;height:40px;font-size:9px;padding:2px}
+ .shell-buttons .shell-btn{font-size:13px;padding:0 10px;min-height:40px}
+ .shell-dialog h2{font-size:17px;padding:12px 14px 4px}.shell-dialog .body{font-size:14px;padding:4px 14px 6px}
+ .shell-dialog .actions{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}.shell-dialog .shell-btn{font-size:14px}
+ .shell-dialog pre{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="shell"></div>
+<header class="apphead">
+  <nav class="pages" aria-label="Pages"><a href="#home" data-pg="home">Start</a><a href="#site" data-pg="site">Site</a><a href="#model" data-pg="press">Pressures</a><a href="#loads" data-pg="loads">Member loads</a></nav>
+</header>
+
+<section class="page" id="pg-home">
+  <div class="limits card projbox" id="projBox" style="max-width:1264px;margin:10px auto 0"></div>
+  <div class="limits card grp g-bldg" id="startB" style="max-width:1264px;margin:10px auto 14px">
+    <h2 class="gt">1. Building Dimension</h2>
+    <div class="grid4">
+      <label>Width, span B (m), from the end wall bays<input id="sB" type="number" readonly tabindex="-1" class="ro"></label>
+      <label>Length L (m), from the frame bays<input id="sL" type="number" readonly tabindex="-1" class="ro"></label>
+      <label>Eave height (m)<input id="sHe" type="number" step="0.1" min="2" max="30"></label>
+      <label>Roof slope (°)<input id="sAl" type="number" step="0.1" min="1" max="45"></label>
+    </div>
+  </div>
+  <div class="limits hgrid" style="max-width:1264px;margin:0 auto 14px">
+  <form class="card grp g-loads" id="hform" autocomplete="off">
+    <h2 class="gt">2. Structure layout</h2>
+    <div class="grid">
+      <label class="wide">Frame bays along the length (m)<input id="h-bays" data-src="bays" type="text" autocapitalize="off" spellcheck="false"></label>
+      <label class="wide">End wall left column bays, grid 1 (m)<input id="h-ewF" data-src="ewF" type="text" autocapitalize="off" spellcheck="false"></label>
+      <label class="wide">End wall right column bays, last grid (m)<input id="h-ewB" data-src="ewB" type="text" autocapitalize="off" spellcheck="false"></label>
+      <label class="wide">End wall left condition, grid 1<select id="ecL"><option value="post" selected>Post and beam</option><option value="rigid">Rigid frame</option></select></label>
+      <label class="wide">End wall right condition, last grid<select id="ecR"><option value="post" selected>Post and beam</option><option value="rigid">Rigid frame</option></select></label>
+      <label class="wide">Roof purlin spacing from the eave up the slope (m)<input id="h-purl" data-src="purl" type="text" autocapitalize="off" spellcheck="false"></label>
+      <label class="wide">Side wall girt spacing from the ground up (m)<input id="h-girt" data-src="girt" type="text" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <p class="note bayhelp">Type one spacing per bay, separated by commas. <b>8*6</b> means eight bays of 6 m. Length = sum of the frame bays, width = sum of the end wall left bays (the end wall right must add up to the same). For purlins and girts the last spacing repeats up to the ridge or eave.</p>
+    <p class="note"><b>Post and beam:</b> simple rafters from column to column. <b>Rigid frame:</b> a normal frame, with the wind columns outside it and a clear gap of 5 cm. In both conditions an additional <b>wind purlin</b> stands at every wind column. It holds the column top horizontally only, and the roof bracing meets at the same lines.</p>
+    <p class="note" id="hBayNote" role="status"></p>
+  </form>
+  <form class="card grp g-exp" id="hxform" autocomplete="off">
+    <h2 class="gt">3. Member depths</h2>
+    <div class="grid">
+      <label>Girt depth (mm)<input id="h-gd" data-src="gd" type="number" step="10" min="0"></label>
+      <label>Purlin depth (mm)<input id="h-pd" data-src="pd" type="number" step="10" min="0"></label>
+      <label>Column depth (mm)<input id="h-cd" data-src="cd" type="number" step="10" min="0"></label>
+      <label>Rafter depth (mm)<input id="h-rd" data-src="rd" type="number" step="10" min="0"></label>
+      <label>End frame rafter flange width (mm)<input id="h-fl" data-src="fl" type="number" step="10" min="0"></label>
+      <label>Wind column depth (mm)<input id="h-wd" data-src="wd" type="number" step="10" min="0"></label>
+      <label>Column base<select id="h-base" data-src="base"><option value="pinned">Pinned</option><option value="fixed">Fixed</option></select></label>
+    </div>
+  </form>
+  </div>
+  <form class="limits card grp g-site wform" autocomplete="off" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">4. Sheeting and walls</h2>
+        <fieldset class="wrow"><legend>Roof</legend>
+          <label>Sheeting<select id="shR"><option value="single" selected>Single sheeting</option><option value="sandwich">Sandwich panel</option></select></label>
+          <label>Sheeting holds the top flange of the purlins<select id="holdR"><option value="yes" selected>Yes</option><option value="no">No</option></select></label>
+          <label>Bottom liner, holds the bottom flange<select id="linR"><option value="yes">Yes</option><option value="no" selected>No</option></select></label>
+        </fieldset>
+        <fieldset class="wrow"><legend>Side wall left</legend>
+          <label>Sheeting<select id="shWL"><option value="single" selected>Single sheeting</option><option value="sandwich">Sandwich panel</option></select></label>
+          <label>Concrete or block part<select id="blWL"><option value="none" selected>None</option><option value="concrete">Concrete</option><option value="block">Block</option></select></label>
+          <label>Height of this part from the ground (m)<input id="bhWL" type="number" step="0.1" min="0" value="1.2"></label>
+          <label>Its wind load goes to<select id="bcWL"><option value="columns" selected>The steel columns</option><option value="self">The wall itself</option></select></label>
+          <label>Bottom liner<select id="liWL"><option value="yes">Yes</option><option value="no" selected>No</option></select></label>
+        </fieldset>
+        <fieldset class="wrow"><legend>Side wall right</legend>
+          <label>Sheeting<select id="shWR"><option value="single" selected>Single sheeting</option><option value="sandwich">Sandwich panel</option></select></label>
+          <label>Concrete or block part<select id="blWR"><option value="none" selected>None</option><option value="concrete">Concrete</option><option value="block">Block</option></select></label>
+          <label>Height of this part from the ground (m)<input id="bhWR" type="number" step="0.1" min="0" value="1.2"></label>
+          <label>Its wind load goes to<select id="bcWR"><option value="columns" selected>The steel columns</option><option value="self">The wall itself</option></select></label>
+          <label>Bottom liner<select id="liWR"><option value="yes">Yes</option><option value="no" selected>No</option></select></label>
+        </fieldset>
+        <fieldset class="wrow"><legend>End wall left</legend>
+          <label>Sheeting<select id="shEL"><option value="single" selected>Single sheeting</option><option value="sandwich">Sandwich panel</option></select></label>
+          <label>Concrete or block part<select id="blEL"><option value="none" selected>None</option><option value="concrete">Concrete</option><option value="block">Block</option></select></label>
+          <label>Height of this part from the ground (m)<input id="bhEL" type="number" step="0.1" min="0" value="1.2"></label>
+          <label>Its wind load goes to<select id="bcEL"><option value="columns" selected>The steel columns</option><option value="self">The wall itself</option></select></label>
+          <label>Bottom liner<select id="liEL"><option value="yes">Yes</option><option value="no" selected>No</option></select></label>
+        </fieldset>
+        <fieldset class="wrow"><legend>End wall right</legend>
+          <label>Sheeting<select id="shER"><option value="single" selected>Single sheeting</option><option value="sandwich">Sandwich panel</option></select></label>
+          <label>Concrete or block part<select id="blER"><option value="none" selected>None</option><option value="concrete">Concrete</option><option value="block">Block</option></select></label>
+          <label>Height of this part from the ground (m)<input id="bhER" type="number" step="0.1" min="0" value="1.2"></label>
+          <label>Its wind load goes to<select id="bcER"><option value="columns" selected>The steel columns</option><option value="self">The wall itself</option></select></label>
+          <label>Bottom liner<select id="liER"><option value="yes">Yes</option><option value="no" selected>No</option></select></label>
+        </fieldset>
+    <p class="note">The sheeting starts above the concrete or block part, and so do the girts. For a wall without sheeting, give the full wall height. The wind pressure on the wall stays the same.</p>
+  </form>
+  <form class="limits card grp g-terr wform" autocomplete="off" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">5. Purlin section, sag rods and X-bracing</h2>
+    <div class="grid4">
+      <label>Purlin section<select id="purSec"></select></label>
+      <label>Purlin steel grade<select id="purSteel"></select></label>
+      <label>Roof sag rods in each bay<select id="sagR"><option value="0" selected>None</option><option value="1">1, in the middle</option><option value="2">2, at 1/3 and 2/3</option><option value="3">3, at 1/4, 1/2 and 3/4</option></select></label>
+      <label>Side wall sag rods in each bay<select id="sagW"><option value="0" selected>None</option><option value="1">1, in the middle</option><option value="2">2, at 1/3 and 2/3</option><option value="3">3, at 1/4, 1/2 and 3/4</option></select></label>
+    </div>
+    <p class="note" id="purNote" role="status"></p>
+    <h3 class="brh">X-bracing: press the bays that are braced</h3>
+    <div class="brrow"><span>Roof and side walls</span><div id="brSb" class="chips" role="group" aria-label="Braced bays of roof and side walls"></div></div>
+    <div class="brrow"><span>End wall left</span><div id="brLb" class="chips" role="group" aria-label="Braced bays of the end wall left"></div></div>
+    <div class="brrow"><span>End wall right</span><div id="brRb" class="chips" role="group" aria-label="Braced bays of the end wall right"></div></div>
+    <input type="hidden" id="brS" value=""><input type="hidden" id="brL" value=""><input type="hidden" id="brR" value="">
+  </form>
+  <div class="limits card grp g-bldg" id="geoCard" style="max-width:1264px;margin:0 auto 14px">
+    <h2 class="gt">6. Building geometry</h2>
+    <div class="geo5">
+      <figure class="g3"><canvas id="gv3d" aria-label="3D view of the building frame, purlins, girts and wind columns"></canvas><figcaption>3D view: drag to turn, pinch to zoom</figcaption></figure>
+      <figure><canvas id="gvPlan" class="gv2" aria-label="Roof plan"></canvas><figcaption>Roof plan with grid lines and wall names</figcaption></figure>
+      <figure><canvas id="gvSide" class="gv2" aria-label="Side wall left elevation"></canvas><figcaption>Side wall left, seen from inside</figcaption></figure>
+      <figure><canvas id="gvSideR" class="gv2" aria-label="Side wall right elevation"></canvas><figcaption>Side wall right, seen from outside</figcaption></figure>
+      <figure><canvas id="gvEnd" class="gv2" aria-label="End wall left elevation"></canvas><figcaption>End wall left, seen from outside</figcaption></figure>
+      <figure><canvas id="gvEndR" class="gv2" aria-label="End wall right elevation"></canvas><figcaption>End wall right, seen from inside</figcaption></figure>
+      <figure><canvas id="gvDet" class="gv2" aria-label="Detail of the end walls: wind column, wind purlin and end frame"></canvas><figcaption>End wall detail at a wind column, section along the building</figcaption></figure>
+      <figure><canvas id="gvFrame" class="gv2" aria-label="Frame section with member depths"></canvas><figcaption>Frame: member depths and centrelines</figcaption></figure>
+    </div>
+    <p style="margin:14px 0 0"><a class="btn" href="#site" style="display:inline-flex;align-items:center;text-decoration:none">7. Place it on the map →</a></p>
+  </div>
+</section>
+
+<section class="page" id="pg-site">
+  <div class="lgrid sgrid">
+    <div>
+    <div class="card grp g-site" style="padding:10px">
+      <h2 class="gt">Site map</h2>
+      <div id="lmWrap" hidden>
+        <div class="steps3b"><button type="button" class="btn" id="lmLocate">1. Locate the building</button><button type="button" class="btn" id="lmClear" disabled>Clear building location</button><button type="button" class="btn ok" id="lmAccept" disabled>2. Accept location</button></div>
+        <div class="lmbar"><input id="lmQ" placeholder="Search a place, or paste coordinates" enterkeyhint="search"><button type="button" class="btn" id="lmGo">Search</button><button type="button" class="btn ghost" id="lmMe">My location</button></div>
+        <div id="lmRes"></div>
+        <div id="lmap"></div>
+        <div class="orirow"><span>Rotation</span><button type="button" class="btn" data-rot="-15">⟲ 15°</button><button type="button" class="btn" data-rot="-5">⟲ 5°</button><input id="lmOri" type="range" min="0" max="359" step="1" aria-label="Bearing the θ = 0° wind comes from"><button type="button" class="btn" data-rot="5">5° ⟳</button><button type="button" class="btn" data-rot="15">15° ⟳</button><label class="inl"><input id="lmOriN" type="number" step="0.1" min="0" max="360">°</label><b id="lmOriV"></b></div>
+        <div class="orirow"><span>Move</span><button type="button" class="btn" id="lmMove" disabled>✥ Move building</button>
+          <button type="button" class="btn" data-mv="N" disabled>↑ N</button><button type="button" class="btn" data-mv="S" disabled>↓ S</button><button type="button" class="btn" data-mv="W" disabled>← W</button><button type="button" class="btn" data-mv="E" disabled>→ E</button>
+          <label class="inl">step<input id="lmStep" type="number" step="any" min="0" value="1"></label><select id="lmUnit" aria-label="Unit for moving"><option>m</option><option>cm</option><option>mm</option></select></div>
+        <div class="orirow"><span>Moved from the placed point</span><label class="inl">East<input id="lmOffE" type="number" step="any" value="0" disabled><span class="lmU">m</span></label><label class="inl">North<input id="lmOffN" type="number" step="any" value="0" disabled><span class="lmU">m</span></label></div>
+        <p class="note" id="lmMsg" role="status" style="font-size:15px"></p>
+        <div id="lmPick" class="lmpick" hidden><div id="lmPt"></div><p class="note" style="margin:4px 0 0" data-keep="1">The coordinates are always those of the building's reference corner (pink dot): the north-west outside corner, that is, looking east, the nearest corner on the left, where the outside face of the width meets the outside face of the length.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn ghost" id="lmG" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open in Google Maps</a></div></div>
+        <p class="note">The building is drawn to scale (purple). The pink wall is the side wall left, hit by the θ = 0° wind. The end wall left (grid 1) is hit by the θ = 90° wind. Turn it with the orientation buttons until it matches the real building, then accept the location. Wind speed and terrain open after that.</p>
+        <p class="note" style="margin:0">Map: <span id="lmWho"></span>. Altitude comes from the map service's terrain model (about ±5 to 10 m): check it against a survey for final design.</p>
+      </div>
+      <div id="svgWrap">
+      <div style="position:relative">
+        <svg id="map" role="img" aria-label="World map for picking the site"><g></g></svg>
+        <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px">
+          <button type="button" class="btn ghost mapb" id="zin" aria-label="Zoom in">+</button>
+          <button type="button" class="btn ghost mapb" id="zout" aria-label="Zoom out">−</button>
+          <button type="button" class="btn ghost mapb" id="zsite">Site</button>
+        </div>
+      </div>
+      <p class="note" id="mapMsg">Loading the map…</p>
+      <p class="note">This is the offline map used inside Claude, where the sandbox blocks map services. Open the app from its own web address for the satellite map with search. Here, tap the map for an approximate site, or paste coordinates from Google Maps for the exact point.</p>
+      </div>
+    </div>
+      <div class="card grp g-terr needsite" id="terrCard" style="margin-top:12px">
+        <h2 class="gt">Terrain per wind direction</h2>
+        <p class="note" style="margin:0 0 8px">EN 1991-1-4 takes the ground roughness upwind of the site, separately for each wind direction. Set the building's orientation, then press <b>AI terrain from satellite image</b>: the AI you activated (menu Activate at the top) reads the satellite photo within 5 km of the site and suggests a category for each wind direction. <b>Quick sea check</b> only looks for open sea upwind on the coastline map.</p>
+        <label>Bearing the θ = 0° wind comes from (degrees from north, clockwise)<input id="orient" type="number" step="5" min="0" max="359" value="270"></label>
+        <div id="endsNote" class="sug" hidden style="margin:8px 0">This project was saved before version 1.5.0, when the two end walls were exchanged on this map. The terrain at θ = 90° and θ = 270° differs, so please check it.<br><button type="button" class="btn" id="endsSwap" style="margin-top:6px">Exchange the two</button> <button type="button" class="btn ghost" id="endsKeep" style="margin-top:6px">Leave as they are</button></div>
+        <p class="note" id="orientTxt" style="margin:4px 0 8px"></p>
+        <label style="margin-bottom:8px">Default for directions not set below<select id="scat">
+          <option value="0">0: sea or coast</option>
+          <option value="I">I: flat, no obstacles</option>
+          <option value="II" selected>II: low vegetation</option>
+          <option value="III">III: suburbs, villages, forest</option>
+          <option value="IV">IV: town centre</option>
+        </select></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn" id="tAi">AI terrain from satellite image</button><button type="button" class="btn ghost" id="tSug">Quick sea check</button></div>
+        <div id="tAiOut" class="note" role="status"></div>
+        <p class="note" style="margin:0 0 6px">The categories below go straight to the Pressures and Member loads pages, each with its own wind direction.</p>
+        <div id="tSugOut" class="note" role="status"></div>
+        <div class="grid"><label>θ = 0°, side wall left<select id="cd0"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 90°, end wall left<select id="cd90"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 180°, side wall right<select id="cd180"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label><label>θ = 270°, end wall right<select id="cd270"><option value="">Default</option><option value="0">0 sea or coast</option><option value="I">I flat, no obstacles</option><option value="II">II low vegetation</option><option value="III">III suburbs, forest</option><option value="IV">IV town centre</option></select></label></div>
+        
+      </div>
+    </div>
+    <aside>
+      <div class="card grp g-ai" id="aiCard">
+        <h2 class="gt">Find the site with AI</h2>
+        <p class="note" style="margin:0 0 8px">Type the place in any language (town, district, road, landmark, or "industrial city of Hassia, Homs"), and/or add a screenshot of Google Maps. The AI searches the web for the coordinates, altitude, the land around the site and the wind speed in the local code.</p>
+        <textarea id="aiQ" rows="2" placeholder="e.g. Sheikh Najjar industrial city, Aleppo, Syria"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn" id="aiGo">Find with AI</button>
+          <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer;margin:0">Add screenshot<input id="aiImg" type="file" accept="image/*" hidden></label>
+          <span class="note" id="aiImgName"></span>
+        </div>
+        <p class="note" id="aiMsg" role="status"></p>
+        <div id="aiOut"></div>
+      </div>
+      <form class="card grp g-site" id="sform" autocomplete="off" style="margin-top:12px">
+        <h2 class="gt">Site location</h2>
+        <label>Google Maps link or coordinates<input id="locIn" placeholder="35.5953, 36.1769  or a full Google Maps link"></label>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn" id="locUse">Use location</button><a class="btn ghost" id="gmap" href="https://www.google.com/maps" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Open in Google Maps</a></div>
+        <p class="note" id="locMsg" role="status"></p>
+        <details class="note" style="margin:4px 0"><summary>How to get the coordinates on iPad</summary>Short share links (maps.app.goo.gl) only carry a code, not the position, and this page is not allowed to open them. In Google Maps: press and hold on the site until a red pin drops. The coordinates (e.g. 35.5953, 36.1769) appear in the search box or at the top of the pin card. Tap them to copy, then paste here. A long link from the browser address bar (with @lat,lng in it) also works.</details>
+        <div class="grid" style="margin-top:8px">
+          <label>Latitude<input id="lat" type="number" step="0.000001"></label>
+          <label>Longitude<input id="lng" type="number" step="0.000001"></label>
+        </div>
+        <p style="margin:10px 0 0">Country: <b id="country">not set</b></p>
+        <label style="margin-top:8px">Site altitude above sea level (m)<input id="alt" type="number" step="1" min="0" value="0"></label>
+      </form>
+      <form class="card grp g-wind needsite" id="wform" autocomplete="off" style="margin-top:12px">
+        <h2 class="gt">Wind speed</h2>
+        <div class="urow"><span>Units</span><div class="useg" role="group" aria-label="Units"><button type="button" data-u="ms" aria-pressed="true">m/s</button><button type="button" data-u="kmh" aria-pressed="false">km/h</button></div></div>
+        <p class="wstep" style="margin-top:8px">Get the values, then tick the one to use.</p>
+        <select id="vsrc" hidden><option value="era">Weather record</option><option value="code" selected>Code</option><option value="custom">Custom</option></select>
+        <div class="vopt" data-src="era">
+          <label class="vpick"><input type="radio" name="vpick" value="era"><span>1. Weather record (ERA5, since 1940)</span></label>
+          <button type="button" class="btn" id="eraGo">Compute from the weather record</button>
+          <div id="eraMsg" class="note" role="status"></div>
+          <div class="vbox"><span>v<sub>b,0</sub></span><b id="vEra">–</b><span id="vEraSub"></span></div>
+          <div id="eraOut"></div>
+        </div>
+        <div class="vopt" data-src="code">
+          <label class="vpick"><input type="radio" name="vpick" value="code"><span>2. Code of the country</span></label>
+          <label>Code (National Annex)<select id="na"></select></label>
+          <label id="zoneRow" style="margin-top:8px">Wind zone<select id="zone"></select></label>
+          <label id="mapRow" style="margin-top:8px"><span>v<sub>b,map</sub> or municipality value (<span class="uName">m/s</span>)</span><input id="vmap" type="number" step="0.1"></label>
+          <div id="asceRow" style="margin-top:8px" hidden>
+            <div class="grid">
+              <label><span>V from the ASCE 7 map</span><input id="asV" type="number" step="1" placeholder="e.g. 115"></label>
+              <label><span>Unit of V</span><select id="asU"><option value="mph">mph</option><option value="ms">m/s</option><option value="kmh">km/h</option></select></label>
+            </div>
+            <label style="margin-top:8px">Risk category (map used)<select id="asR"><option value="300">I (300-year map)</option><option value="700" selected>II (700-year map)</option><option value="1700">III (1700-year map)</option><option value="3000">IV (3000-year map)</option></select></label>
+            <p class="note" style="margin:6px 0 0"><a id="asLink" href="https://ascehazardtool.org/" target="_blank" rel="noopener">Open the ASCE Hazard Tool</a> to read V for the site. The app turns the 3-second gust into the 10-minute mean and brings it to the 50-year return period of EN 1991-1-4.</p>
+          </div>
+          <div id="otherRow" style="margin-top:8px">
+            <label>Code name<input id="cname" placeholder="Insert the correct official or custom code name"></label>
+            <button type="button" class="btn" id="cAi" style="margin:8px 0">Find the value with AI</button>
+            <div id="cAiOut" class="note" role="status" style="margin:0 0 8px"></div>
+            <div class="note" id="sugBox" style="margin:0 0 8px" hidden></div>
+            <div class="grid">
+              <label><span>Value in the code (<span class="uName">m/s</span>)</span><input id="gust" type="number" step="0.5" placeholder="e.g. 26"></label>
+              <label><span>Type of speed</span><select id="gtype"><option value="mean">10-minute mean</option><option value="gust">3-second gust</option></select></label>
+            </div>
+          </div>
+          <div class="vbox"><span>v<sub>b,0</sub></span><b id="vCode">–</b><span id="vCodeSub"></span></div>
+        </div>
+        <div class="vopt" data-src="custom">
+          <label class="vpick"><input type="radio" name="vpick" value="custom"><span>3. Custom value</span></label>
+          <div class="grid">
+            <label><span>Your value (<span class="uName">m/s</span>)</span><input id="cust" type="number" step="0.5" placeholder="e.g. 28"></label>
+            <label><span>Type of speed</span><select id="ctype"><option value="mean">10-minute mean</option><option value="gust">3-second gust</option></select></label>
+          </div>
+          <div class="vbox"><span>v<sub>b,0</sub></span><b id="vCust">–</b><span id="vCustSub"></span></div>
+        </div>
+        <div id="eraCmp"></div>
+        <div class="vres" style="margin-top:12px"><span>Design wind speed v<sub>b,0</sub></span><b class="big" id="vOut">–</b><span id="vSrcTxt"></span></div>
+        <details class="note" style="margin-top:4px"><summary>How v<sub>b,0</sub> is worked out</summary><p id="vHow" style="margin:4px 0 0"></p></details>
+        <button type="button" class="btn" id="apply" style="margin-top:8px">Apply to the building</button>
+        <p class="note" id="applyMsg" role="status"></p>
+        <p class="note">EN 1991-1-4 uses v<sub>b,0</sub>, the 10-minute mean wind speed at 10 m height in open country (terrain II) with a 50-year return period. 1. The weather record value is worked out from the site's ERA5 wind record since 1940 (50-year Gumbel value). 2. The code value comes from a National Annex zone, or from your own country's code (a 3-second gust is divided by 1.43). 3. A custom value is any value you decide, for example from a local study or the client. Tick the one to use, then press Apply to the building. Zone values are from the National Annexes as published: check them against the current annex before design.</p>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<section class="page" id="pg-press">
+  <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
+  <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° side wall left</button><button data-dir="90" aria-pressed="false">90° end wall left</button><button data-dir="180" aria-pressed="false">180° side wall right</button><button data-dir="270" aria-pressed="false">270° end wall right</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof uplift (max suction)</button><button data-rc="pos" aria-pressed="false">Roof downward (max pressure)</button></div><button type="button" class="ibtn" data-info="rcInfo" aria-label="Explain the roof cases">i</button>
+  <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
+</div></div>
+  <div class="press-main">
+  <div class="stagewrap">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-v="v3d" aria-selected="true">3D pressure zones</button>
+      <button role="tab" data-v="vtun" aria-selected="false">Wind tunnel 2D</button>
+      <button role="tab" data-v="vsk" aria-selected="false">Sketch the frame</button>
+    </div>
+    <div class="view on" id="v3d">
+      <canvas id="c3d" aria-label="3D building coloured by wind pressure zone"></canvas>
+      <div class="legend chip"><div style="margin-bottom:6px">Net pressure, kPa</div><div class="bar"></div><div><span id="lgMin">-1.5</span><span>0</span><span id="lgMax">+1.5</span></div></div>
+      <div class="hud">
+        <span class="chip">Drag to orbit, pinch to zoom</span>
+      </div>
+    </div>
+    <div class="view" id="vtun">
+      <canvas id="ctun" aria-label="2D flow simulation around the building section"></canvas>
+      <div class="hud">
+        <div class="seg" role="group" aria-label="Field shown">
+          <button data-f="speed" aria-pressed="true">Speed</button>
+          <button data-f="vort" aria-pressed="false">Vortices</button>
+          <button data-f="press" aria-pressed="false">Pressure</button>
+        </div>
+        <button class="btn ghost" id="tunReset" style="background:rgba(6,34,46,.82);color:#e3f4f9;border-color:#1d4a5c">Restart flow</button>
+        <span class="chip" id="tunInfo">Section across the span</span>
+      </div>
+    </div>
+    <div class="view" id="vsk">
+      <canvas id="csk" aria-label="Sketch pad for the frame outline"></canvas>
+      <div class="skbar">
+        <span class="chip">Draw the frame outline: two columns and the rafters, like an elevation. The span below sets the scale.</span>
+      </div>
+      <div class="hud">
+        <button class="btn" id="skUse">Build from sketch</button>
+        <button class="btn ghost" id="skClear" style="background:rgba(6,34,46,.82);color:#e3f4f9;border-color:#1d4a5c">Clear</button>
+        <span class="chip" id="skMsg">Waiting for a sketch</span>
+      </div>
+    </div>
+  </div>
+
+  
+  <aside>
+    <form class="card grp g-bldg" id="form" autocomplete="off">
+      <h2 class="gt">Building</h2>
+      <div class="grid">
+        <label>Span B (m), from the end wall bays<input id="B" type="number" readonly tabindex="-1" class="ro" value="30"></label>
+        <label>Length L (m), from the frame bays<input id="L" type="number" readonly tabindex="-1" class="ro" value="60"></label>
+        <label>Eave height (m)<input id="he" type="number" step="0.1" min="2" max="30" value="8"></label>
+        <label>Roof pitch (°)<input id="alpha" type="number" step="0.1" min="1" max="45" value="10"></label>
+      </div>
+      <h2 class="gt g-wind" style="margin-top:16px">Wind</h2>
+      <div class="grid">
+        <label><span>v<sub>b,0</sub> (m/s)</span><input id="vb0" type="number" step="0.5" min="10" max="60" value="26"></label>
+        <label><span id="catLbl">Terrain category</span><select id="cat"><option>0</option><option>I</option><option selected>II</option><option>III</option><option>IV</option></select></label>
+        <label><span>c<sub>dir</sub></span><input id="cdir" type="number" step="0.05" min="0.5" max="1" value="1"></label>
+        <label><span>c<sub>season</sub></span><input id="cseason" type="number" step="0.05" min="0.5" max="1" value="1"></label>
+      </div>
+    </form>
+  </aside>
+  <div class="card grp g-res" style="grid-column:1/-1">
+      <h2 class="gt">Results</h2>
+      <div class="kpis">
+        <div><span>Peak velocity pressure q<sub>p</sub>(z<sub>e</sub>)</span><b class="big" id="kQp">–</b></div>
+        <div><span>Worst suction</span><b class="big" id="kMin">–</b></div>
+        <div><span>Worst pressure</span><b class="big" id="kMax">–</b></div>
+      </div>
+      <h2>Outer face pressures, w = q<sub>p</sub>(c<sub>pe,10</sub> − c<sub>pi</sub>)</h2>
+      <div class="scroll"><table id="zt"><thead><tr><th>Zone</th><th>Surface</th><th>c<sub>pe,10</sub></th><th>w<sub>e</sub> = q<sub>p</sub>c<sub>pe</sub></th><th>c<sub>pi</sub> +0.2</th><th>c<sub>pi</sub> −0.3</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Pressures in kPa (kN/m²). Positive acts towards the surface, negative away from it. On the 3D model red arrows push on a face (pressure) and blue arrows pull away from it (suction), sized by the net value for the c<sub>pi</sub> chosen above.</p>
+      <details style="margin-top:10px"><summary>Calculation steps</summary><dl id="steps"></dl></details>
+  </div>
+  </div>
+</section>
+
+<section class="page" id="pg-loads">
+  <div class="lc-wrap"><div class="lcbar card" style="padding:10px 14px">
+  <div class="seg" role="group" aria-label="Wind direction"><button data-dir="0" aria-pressed="true">0° side wall left</button><button data-dir="90" aria-pressed="false">90° end wall left</button><button data-dir="180" aria-pressed="false">180° side wall right</button><button data-dir="270" aria-pressed="false">270° end wall right</button></div>
+  <div class="seg" role="group" aria-label="Roof case"><button data-rc="neg" aria-pressed="true">Roof uplift (max suction)</button><button data-rc="pos" aria-pressed="false">Roof downward (max pressure)</button></div><button type="button" class="ibtn" data-info="rcInfo" aria-label="Explain the roof cases">i</button>
+  <div class="seg" role="group" aria-label="Internal pressure"><button data-cpi="0.2" aria-pressed="true">c<sub>pi</sub> +0.2</button><button data-cpi="-0.3" aria-pressed="false">c<sub>pi</sub> −0.3</button></div>
+</div></div>
+  <div class="lgrid">
+    <aside>
+      <form class="card grp g-loads" id="lform" autocomplete="off">
+        <h2 class="gt">Structure layout</h2>
+        <p class="note" id="geoSum" style="margin:0 0 10px"></p>
+        <div class="grid">
+          <label class="wide">Frame bays along the length (m)<input id="bays" type="text" inputmode="text" value="6, 8*6, 6" autocapitalize="off" spellcheck="false"></label>
+          <label class="wide">End wall left column bays, grid 1 (m)<input id="ewF" type="text" value="5*6" autocapitalize="off" spellcheck="false"></label>
+          <label class="wide">End wall right column bays, last grid (m)<input id="ewB" type="text" value="5*6" autocapitalize="off" spellcheck="false"></label>
+          <label class="wide">Roof purlin spacing from the eave up the slope (m)<input id="purl" type="text" value="1.5" autocapitalize="off" spellcheck="false"></label>
+          <label class="wide">Side wall girt spacing from the ground up (m)<input id="girt" type="text" value="1.6" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <p class="note bayhelp">Type one spacing per bay, separated by commas. <b>8*6</b> means eight bays of 6 m. Length = sum of the frame bays, width = sum of the end wall left bays (the end wall right must add up to the same). For purlins and girts the last spacing repeats up to the ridge or eave.</p>
+        <p class="note" id="bayNote"></p>
+        <h2 style="margin-top:14px">Member</h2>
+        <div class="seg" role="group" aria-label="Member type" style="flex-wrap:wrap;display:flex;background:var(--bg);border-color:var(--line)">
+          <button type="button" data-mt="frame" aria-pressed="true" style="color:var(--ink)">Frame</button><button type="button" data-mt="wcol" aria-pressed="false" style="color:var(--ink)">Wind column</button><button type="button" data-mt="purlin" aria-pressed="false" style="color:var(--ink)">Purlin</button><button type="button" data-mt="girt" aria-pressed="false" style="color:var(--ink)">Girt</button>
+        </div>
+        <div class="grid" id="msel" style="margin-top:10px"></div>
+      </form>
+      <form class="card grp g-exp" id="xform" autocomplete="off">
+        <h2 class="gt">Member depths</h2>
+        <p class="note" style="margin:0 0 10px">The cladding is the outer skin. Girts and purlins sit on the outside of the frame, so the frame centrelines move inward by the girt or purlin depth plus half the member depth. The two end frames move inward by the girt depth plus half the rafter flange width; a rigid end frame also by the wind column depth and a 5 cm gap. The end wall conditions are chosen on the Start page.</p>
+        <div class="grid">
+          <label>Girt depth (mm)<input id="gd" type="number" step="10" min="0" value="200"></label>
+          <label>Purlin depth (mm)<input id="pd" type="number" step="10" min="0" value="200"></label>
+          <label>Column depth (mm)<input id="cd" type="number" step="10" min="0" value="500"></label>
+          <label>Rafter depth (mm)<input id="rd" type="number" step="10" min="0" value="450"></label>
+          <label>End frame rafter flange width (mm)<input id="fl" type="number" step="10" min="0" value="200"></label>
+          <label>Wind column depth (mm)<input id="wd" type="number" step="10" min="0" value="300"></label>
+          <label>Column base<select id="base"><option value="pinned">Pinned</option><option value="fixed">Fixed</option></select></label>
+        </div>
+        <details style="margin-top:10px"><summary>Sections written to the file</summary>
+          <p class="note">Placeholders from the European table. Replace them in the design program or here. The purlin section is chosen on the Start page.</p>
+          <div class="grid">
+            <label>Column<input id="secC" value="IPE500"></label><label>Rafter<input id="secR" value="IPE450"></label>
+            <label>Girt<input id="secG" value="IPE140"></label>
+            <label>Wind column<input id="secW" value="IPE300"></label>
+          </div>
+        </details>
+      </form>
+    </aside>
+    <div class="card grp g-res">
+      <h2 class="gt" id="mTitle">Member</h2>
+      <canvas id="cplan" aria-label="Plan or elevation showing zones, members and the selected member with its tributary strip"></canvas>
+      <p class="note" id="planNote"></p>
+      <div class="stats" id="mStats"></div>
+      <svg id="diag" viewBox="0 0 600 260" role="img" aria-label="Load diagram of the selected member"></svg>
+      <h3 style="font-size:18px;margin:16px 0 6px">Selected load case</h3><div class="scroll"><table id="mt"><thead><tr><th>Part</th><th>Zones</th><th>From–to (m)</th><th>kN/m</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Line load = net pressure integrated over the tributary strip, so a strip that crosses zone boundaries gets a weighted value. Sign: + towards the surface (inward), − away from it (outward, uplift on roofs). Reactions and moment assume a simply supported single span.</p>
+      <h3 style="font-size:18px;margin:16px 0 6px">Centreline geometry for export</h3>
+      <div class="scroll"><table id="geoT"><thead><tr><th>Member</th><th>Start x, y, z (m)</th><th>End x, y, z (m)</th><th>Length (m)</th></tr></thead><tbody></tbody></table></div>
+      <div class="exp grp g-exp" style="margin:14px 0;padding:14px;border-radius:12px">
+        <h2 class="gt">Export to design software</h2>
+        <p class="note" style="margin:0 0 10px">One file with this member's centreline geometry, supports, placeholder sections and all 12 wind cases as separate load cases.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn" data-exp="staad">STAAD.Pro file (.std)</button>
+          <button type="button" class="btn" data-exp="etabs">ETABS file (.std to import)</button>
+          <button type="button" class="btn" data-exp="robot">Robot file (.str)</button>
+          <button type="button" class="btn" data-exp="purlin">Purlin file (.json)</button>
+          <button type="button" class="btn ghost" data-show="staad">Show STAAD text</button>
+          <button type="button" class="btn ghost" data-show="robot">Show Robot text</button>
+          <button type="button" class="btn ghost" data-show="purlin">Show purlin file text</button>
+        </div>
+        <p class="note"><b>Purlin file:</b> the selected purlin with its span, section, steel grade, restraints and all wind cases, for the app Robot Steel Building Purlin Pipe.</p>
+        <p class="note" id="dlNote" hidden>Saving files is not available in this view. Use Show and Copy, then paste into a text file.</p>
+        <p class="note">STAAD.Pro: File, Open. ETABS: File, Import, STRUDL/STAAD .std File. Robot: File, Open, choose the .str text format. The Robot file is a first version, please check it on import.</p>
+        <p class="note" id="expMsg" role="status"></p>
+        <details id="expBox"><summary>File text <span id="expName"></span></summary>
+          <button type="button" class="btn ghost" id="expCopy" style="margin:8px 0">Copy</button>
+          <pre id="expText" style="max-height:340px;overflow:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:13px"></pre>
+        </details>
+      </div>
+      <h3 style="font-size:18px;margin:16px 0 6px">All wind cases for this member</h3>
+      <div class="scroll"><table id="allc"><thead></thead><tbody></tbody></table></div>
+      <p class="note">Each row is one wind direction, roof case and c<sub>pi</sub>. The governing values are marked. Tap a row to show that case above.</p>
+    </div>
+  </div>
+</section>
+<script src="ai-shell.js?v=1.6.0"></script>
+<script src="shell-init.js?v=1.6.0"></script>
+<script src="engine.js?v=1.6.0"></script>
+<script src="lbm.js?v=1.6.0"></script>
+<script src="app.js?v=1.6.0"></script>
+<script src="walls.js?v=1.6.0"></script>
+<script src="loads.js?v=1.6.0"></script>
+<script src="export.js?v=1.6.0"></script>
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="site.js?v=1.6.0"></script>
+<script src="ai.js?v=1.6.0"></script>
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="livemap.js?v=1.6.0"></script>
+<script src="era5.js?v=1.6.0"></script>
+<script src="terrai.js?v=1.6.0"></script>
+<script src="codeai.js?v=1.6.0"></script>
+<script src="geom.js?v=1.6.0"></script>
+<script src="ui.js?v=1.6.0"></script>
+<script src="project.js?v=1.6.0"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<template id="rcInfo" data-title="Roof uplift and roof downward cases"><p>For wind across the walls (0° and 180°) on a pitched roof, EN 1991-1-4 Table 7.4a gives two sets of c<sub>pe</sub> values for the windward roof zones F, G and H: a negative (suction) set and a positive (pressure) set. Both can happen, so the roof must be checked for both.</p>
+<p><b>Roof uplift (max suction)</b> uses the negative values. The roof is pulled upward. This usually governs the purlins, the roof sheeting fixings and the uplift on the frame and its anchor bolts.</p>
+<p><b>Roof downward (max pressure)</b> uses the positive values. On low slopes these are small, and after the internal pressure c<sub>pi</sub> +0.2 is taken off the net value can even be slightly negative (for example −0.08 kPa). The wind pushes down on the windward slope and adds to dead and snow load. This can govern the rafters and the frame sway.</p>
+<p>Combine each case with c<sub>pi</sub> +0.2 and −0.3 and keep the worst. For wind on the end walls (90° and 270°) the table has only one set, so the buttons are switched off.</p></template>
+</body>
+</html>
