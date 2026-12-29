@@ -1,4 +1,4 @@
-// Start page: sheeting, concrete or block part of each wall, purlin section and steel, sag rods and X-bracing.
+// Start page: end wall conditions, sheeting, concrete or block part of each wall, purlin section and steel, sag rods and X-bracing.
 // Read by the layout (loads.js), the drawings (geom.js) and the exports (export.js). Kept on this device and in the project file.
 {
 const $ = id => document.getElementById(id), KEY = 'wt-walls';
@@ -28,7 +28,7 @@ steels();
 const depthNote = () => { const h = depth($('purSec').value), p = parseFloat($('pd').value); $('purNote').textContent = h === p ? `Purlin depth ${p} mm, as the section.` : `The section is ${h} mm deep, but the purlin depth under Member depths is ${p} mm. Please make them equal.`; };
 
 // ---------- inputs ----------
-const IDS = ['shR', 'holdR', 'linR', ...Object.values(FACES).flatMap(k => ['sh' + k, 'bl' + k, 'bh' + k, 'bc' + k, 'li' + k]), 'purSec', 'purSteel', 'sagR', 'sagW', 'brS', 'brL', 'brR'];
+const IDS = ['ecL', 'ecR', 'shR', 'holdR', 'linR', ...Object.values(FACES).flatMap(k => ['sh' + k, 'bl' + k, 'bh' + k, 'bc' + k, 'li' + k]), 'purSec', 'purSteel', 'sagR', 'sagW', 'brS', 'brL', 'brR'];
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s) IDS.forEach(id => { if (s[id] == null) return; $(id).value = s[id]; if (id === 'purSec') steels(); });
@@ -55,6 +55,8 @@ function wall(face) {
   const k = FACES[face], on = $('bl' + k).value !== 'none', h = on ? Math.max(0, parseFloat($('bh' + k).value) || 0) : 0;
   return { h, kind: h ? $('bl' + k).value : 'none', self: h > 0 && $('bc' + k).value === 'self', sheet: $('sh' + k).value, liner: $('li' + k).value === 'yes' };
 }
+// how the end wall is built: 'post' = post and beam (start value), 'rigid' = a normal frame behind the wind columns
+const end = face => $(face === 'yL' ? 'ecR' : 'ecL').value === 'rigid' ? 'rigid' : 'post';
 const roof = () => ({ sheet: $('shR').value, holds: $('holdR').value === 'yes', liner: $('linR').value === 'yes' });
 const sag = which => Math.max(0, parseInt($(which === 'roof' ? 'sagR' : 'sagW').value) || 0);
 const picked = (id, n) => $(id).value.split(',').map(Number).filter(v => v >= 1 && v <= n);
@@ -77,5 +79,5 @@ function chips(Ly, colName) {
 }
 // section typed in projects up to v1.4.5, such as "IPE160"
 const fromOld = t => { const v = String(t || '').replace(/^\s*([A-Za-z]+)\s*(\d+)\s*$/, (_, a, n) => a.toUpperCase() + ' ' + n); return Object.values(CAT).some(l => l.includes(v)) ? v : ''; };
-window.WCFG = { wall, roof, sag, even, picked, chips, cold, fromOld, get purlin() { return { sec: $('purSec').value, steel: $('purSteel').value }; } };
+window.WCFG = { wall, end, roof, sag, even, picked, chips, cold, fromOld, get purlin() { return { sec: $('purSec').value, steel: $('purSteel').value }; } };
 }

@@ -51,7 +51,7 @@ function layout() {
   for (const w of ['x0', 'xB', 'y0', 'yL']) { const h = WCFG.wall(w).h, top = w[0] === 'x' ? P.he : R.hr; if (h > top + 1e-6) warn.push(`${WALLS[w]}: the ${WCFG.wall(w).kind} part (${h} m) is higher than the wall (${top.toFixed(2)} m).`); }
   const both = (a, b) => a === b ? `${a}` : `${a} and ${b}`;
   const fmtL = a => a.length > 1 && a.every(v => Math.abs(v - a[0]) < 1e-6) ? `${a.length} × ${+a[0].toFixed(3)} m` : a.map(v => +v.toFixed(3)).join(', ') + ' m';
-  const note = `${ys.length} frames, ${ys.length - 1} bays (${fmtL(lists.bays)}): length L = ${+P.L.toFixed(3)} m. End wall left ${xs.length - 2} wind columns (${fmtL(lists.ewF)}): width B = ${+P.B.toFixed(3)} m. End wall right ${xsB.length - 2} wind columns. ${ss.length} purlins per slope over ${Ls.toFixed(3)} m. ${both(zs.x0.length, zs.xB.length)} girt levels on the side walls, ${both(zg.y0.length, zg.yL.length)} on the end walls.`;
+  const note = `${ys.length} frames, ${ys.length - 1} bays (${fmtL(lists.bays)}): length L = ${+P.L.toFixed(3)} m. End wall left ${xs.length - 2} wind columns (${fmtL(lists.ewF)}): width B = ${+P.B.toFixed(3)} m. End wall right ${xsB.length - 2} wind columns. End wall left: ${ENDC[WCFG.end('y0')]}, end wall right: ${ENDC[WCFG.end('yL')]}, one additional wind purlin at each wind column. ${ss.length} purlins per slope over ${Ls.toFixed(3)} m. ${both(zs.x0.length, zs.xB.length)} girt levels on the side walls, ${both(zg.y0.length, zg.yL.length)} on the end walls.`;
   const xw = wall => wall === 'yL' ? xsB : xs;
   return { ys, xs, xsB, xw, ss, Ls, zs, zg, note: warn.length ? warn.join(' ') + ' ' + note : note, warn, lists };
 }
@@ -66,11 +66,29 @@ const colName = (Ly, x) => letter(Math.max(0, gridX(Ly).findIndex(v => Math.abs(
 // ---------- real spans in the end bays ----------
 // The grid lines of the end walls lie on the outside of the cladding. The end frame stands inside the girts, with its web half a
 // rafter flange further in, so an end bay span of purlins and girts = bay spacing - girt depth - half the flange width.
-function ends() {
-  const n = (id, d) => { const v = parseFloat($(id).value); return (v >= 0 ? v : d) / 1000; };
-  return { y: n('gd', 200) + n('fl', 200) / 2, x: n('gd', 200) + n('cd', 500) / 2 }; // x: centreline of the side wall columns
+// Rigid frame condition: the wind columns stand between the girts and the end frame, with a clear gap to its flange, so the frame is
+// also a wind column depth and the gap further in.
+const GAP = 0.05;
+const depthOf = (id, d) => { const v = parseFloat($(id).value); return (v >= 0 ? v : d) / 1000; };
+const ends = () => ({ x: depthOf('gd', 200) + depthOf('cd', 500) / 2 }); // centreline of the side wall columns
+const frameIn = wall => depthOf('gd', 200) + (WCFG.end(wall) === 'rigid' ? depthOf('wd', 300) + GAP : 0) + depthOf('fl', 200) / 2; // cladding to frame web
+const wcolIn = () => depthOf('gd', 200) + depthOf('wd', 300) / 2; // cladding to wind column axis
+const wcolY = wall => wall === 'yL' ? T.P.L - wcolIn() : wcolIn();
+const yAt = y => y <= 1e-6 ? frameIn('y0') : y >= T.P.L - 1e-6 ? T.P.L - frameIn('yL') : y;
+const ENDC = { post: 'post and beam', rigid: 'rigid frame' };
+// Wind purlins: one additional purlin at every wind column. It takes the horizontal force of the column top to the roof bracing:
+// from the end wall through the end bay, or on to the nearest braced bay.
+function windPurlins(Ly) {
+  const n = Ly.ys.length, br = WCFG.picked('brS', n - 1), out = [];
+  const yF = Math.max(Ly.ys[1], br.length ? Ly.ys[Math.min(...br) - 1] : 0), yB = Math.min(Ly.ys[n - 2], br.length ? Ly.ys[Math.max(...br)] : Infinity);
+  for (const [wall, y1] of [['y0', yF], ['yL', yB]]) for (const x of Ly.xw(wall).slice(1, -1)) out.push({ wall, x, y0: wcolY(wall), y1: yAt(y1) });
+  return out;
 }
-const yAt = y => y <= 1e-6 ? ends().y : y >= T.P.L - 1e-6 ? T.P.L - ends().y : y;
+// Lines across the width where the roof bracing of bay j has its nodes: the wind columns of the nearer end wall, and the ridge.
+function bracingLines(Ly, j) {
+  const near = (Ly.ys[j - 1] + Ly.ys[j]) / 2 <= T.P.L / 2 + 1e-6 ? Ly.xs : Ly.xsB;
+  return [...near, T.P.B / 2].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.05);
+}
 const xAt = x => x <= 1e-6 ? ends().x : x >= T.P.B - 1e-6 ? T.P.B - ends().x : x;
 // span between supports; the wind force of the whole strip stays on it
 const span = m => m.clen || m.len;
@@ -125,13 +143,66 @@ function beamStats(samples, L) {
 
 // ---------- member definitions ----------
 const spanTxt = m => Math.abs(span(m) - m.len) > 1e-6 ? `grid spacing ${m.len.toFixed(2)} m, span ${span(m).toFixed(2)} m` : `span ${m.len.toFixed(2)} m`;
-const endNote = m => Math.abs(span(m) - m.len) > 1e-6 ? 'End bay: span = grid spacing − girt depth − half the flange width of the end frame rafter. The whole wind force of the bay stays on this span.' : '';
+const endNote = m => Math.abs(span(m) - m.len) > 1e-6 ? (() => {
+  const r = [m.A[1] <= 1e-6 && 'y0', m.B[1] >= T.P.L - 1e-6 && 'yL'].filter(w => w && WCFG.end(w) === 'rigid');
+  return `End bay: span = grid spacing − girt depth − ${r.length ? 'wind column depth − 5 cm gap − ' : ''}half the flange width of the end frame rafter. The whole wind force of the bay stays on this span.` + (r.length ? ` The part from the end frame to the end wall (${frameIn(r[0]).toFixed(2)} m) is an overhang; the span here is without it.` : '');
+})() : '';
 const selfH = face => { const w = WCFG.wall(face); return w.self ? w.h : 0; };
 const selfNote = fs => fs.some(selfH) ? ' The concrete or block part carries its own wind load to the ground, so the columns get no load there.' : '';
+const trib = (arr, i) => [i > 0 ? -(arr[i] - arr[i - 1]) / 2 : 0, i < arr.length - 1 ? (arr[i + 1] - arr[i]) / 2 : 0];
+// the end wall of frame i when it is post and beam, otherwise null
+const postWall = (Ly, i) => { const w = i === 0 ? 'y0' : i === Ly.ys.length - 1 ? 'yL' : null; return w && WCFG.end(w) === 'post' ? w : null; };
+// wind column k of an end wall (k counts the column lines from the side wall left, 0 is the corner)
+function wcolMember(Ly, wall, k) {
+  const X = Ly.xw(wall), x = X[k], y = wall === 'y0' ? 0 : T.P.L, [ta, tb] = trib(X, k);
+  return { name: `Wind column ${colName(Ly, x)}`, face: wall, A: [x, y, 0], B: [x, y, T.roofZ(x)], td: [1, 0, 0], ta, tb, len: T.roofZ(x), zmin: selfH(wall) };
+}
+// simple rafters of a post and beam end wall: one list per span, with two pieces where a span passes the ridge
+function endRafters(Ly, wall) {
+  const X = Ly.xw(wall), i = wall === 'y0' ? 0 : Ly.ys.length - 1, y = Ly.ys[i], [ta, tb] = trib(Ly.ys, i), mid = T.P.B / 2, ca = Math.cos(T.P.alpha * DEG);
+  const piece = (name, a, b) => ({ name, face: (a + b) / 2 < mid ? 'r1' : 'r2', A: [a, y, T.roofZ(a)], B: [b, y, T.roofZ(b)], td: [0, 1, 0], ta, tb, len: (b - a) / ca });
+  return X.slice(1).map((b, k) => {
+    const a = X[k], nm = `Rafter ${colName(Ly, a)}–${colName(Ly, b)}`;
+    return a < mid - 0.01 && b > mid + 0.01 ? [piece(nm + ', left of the ridge', a, mid), piece(nm + ', right of the ridge', mid, b)] : [piece(nm, a, b)];
+  });
+}
+// One simple rafter: pinned at its start, free to slide along its own line at its end. Reactions as forces on the rafter (x, z) and the largest moment.
+function rafterStats(ms, N = 240, M = 120) {
+  const a = T.P.alpha * DEG, out = f => [f === 'r1' ? -Math.sin(a) : Math.sin(a), Math.cos(a)], x = (p, q) => p[0] * q[1] - p[1] * q[0];
+  const A = [ms[0].A[0], ms[0].A[2]], e = ms[ms.length - 1], nB = out(e.face), B = [e.B[0] - A[0], e.B[2] - A[1]], pts = [];
+  for (const m of ms) { const n = out(m.face), s = integrate(m, N, M).samples, d = m.len / N; for (const { t, q } of s) pts.push({ p: [m.A[0] + (m.B[0] - m.A[0]) * t - A[0], m.A[2] + (m.B[2] - m.A[2]) * t - A[1]], f: n.map(c => -c * q * d) }); }
+  const F = pts.reduce((s, o) => [s[0] + o.f[0], s[1] + o.f[1]], [0, 0]), r = -pts.reduce((s, o) => s + x(o.p, o.f), 0) / x(B, nB);
+  const RB = nB.map(c => c * r), RA = [-F[0] - RB[0], -F[1] - RB[1]];
+  let S = RA, C = 0, Mmax = 0;
+  for (const o of pts) { const m = x(o.p, S) - C; if (Math.abs(m) > Math.abs(Mmax)) Mmax = m; S = [S[0] + o.f[0], S[1] + o.f[1]]; C += x(o.p, o.f); }
+  return { RA, RB, Mmax };
+}
+// vertical force of the two rafters on wind column k of a post and beam end wall (+ presses the column down, − lifts it)
+function topForce(Ly, wall, k) {
+  const r = endRafters(Ly, wall);
+  return rafterStats(r[k - 1], 120, 60).RB[1] + rafterStats(r[k], 120, 60).RA[1];
+}
 function members(Ly) {
   const P = T.P, R = T.R, a = P.alpha * DEG, sel = ls.sel, out = { list: [], view: 'roof', strips: [] };
-  const trib = (arr, i) => [i > 0 ? -(arr[i] - arr[i - 1]) / 2 : 0, i < arr.length - 1 ? (arr[i + 1] - arr[i]) / 2 : 0];
-  if (ls.type === 'frame') {
+  if (ls.type === 'frame' && postWall(Ly, clampSel('frame', Ly.ys.length))) {
+    // post and beam end wall: corner columns, wind columns and simple rafters from column to column
+    const wall = postWall(Ly, sel.frame), yf = Ly.ys[sel.frame], [ta, tb] = trib(Ly.ys, sel.frame), td = [0, 1, 0], X = Ly.xw(wall), n = X.length - 1;
+    const l = colName(Ly, 0), r = colName(Ly, P.B);
+    out.post = wall;
+    out.list = [
+      { name: `Corner column ${l}`, face: 'x0', A: [0, yf, 0], B: [0, yf, P.he], td, ta, tb, len: P.he, zmin: selfH('x0') },
+      ...endRafters(Ly, wall).flat(),
+      { name: `Corner column ${r}`, face: 'xB', A: [P.B, yf, P.he], B: [P.B, yf, 0], td, ta, tb, len: P.he, zmin: selfH('xB') }
+    ];
+    // the same columns also carry the wind on the end wall, at right angles to the drawing
+    out.more = [
+      { name: `Corner column ${l}, end wall wind`, face: wall, A: [0, yf, 0], B: [0, yf, P.he], td: [1, 0, 0], ta: 0, tb: X[1] / 2, len: P.he, zmin: selfH(wall) },
+      ...X.slice(1, -1).map((_, i) => wcolMember(Ly, wall, i + 1)),
+      { name: `Corner column ${r}, end wall wind`, face: wall, A: [P.B, yf, P.he], B: [P.B, yf, 0], td: [1, 0, 0], ta: -(P.B - X[n - 1]) / 2, tb: 0, len: P.he, zmin: selfH(wall) }
+    ];
+    out.title = `${WALLS[wall]} frame ${sel.frame + 1} post and beam, ${n} simple rafter${n > 1 ? "s" : ""} from column to column, tributary width ${(tb - ta).toFixed(3)} m`;
+    out.note = 'Each rafter is a simple beam between two columns. The wind purlins and the roof bracing hold the column tops horizontally. In its own plane this wall needs X-bracing or another bracing.' + selfNote(['x0', 'xB', wall]);
+  } else if (ls.type === 'frame') {
     const i = clampSel('frame', Ly.ys.length), yf = Ly.ys[i], [ta, tb] = trib(Ly.ys, i), td = [0, 1, 0];
     out.list = [
       { name: 'Left column', face: 'x0', A: [0, yf, 0], B: [0, yf, P.he], td, ta, tb, len: P.he, zmin: selfH('x0') },
@@ -140,14 +211,14 @@ function members(Ly) {
       { name: 'Right column', face: 'xB', A: [P.B, yf, P.he], B: [P.B, yf, 0], td, ta, tb, len: P.he, zmin: selfH('xB') }
     ];
     out.title = `Frame ${i + 1} at y = ${yf.toFixed(2)} m, tributary width ${(tb - ta).toFixed(3)} m`;
-    out.note = i === 0 || i === Ly.ys.length - 1 ? 'End frame: the end wall itself is carried by the wind columns and end wall girts.' : '';
+    out.note = i === 0 || i === Ly.ys.length - 1 ? `End frame, rigid frame condition: the wind columns stand outside it with a clear gap of 5 cm and carry the end wall. The frame web is ${frameIn(i ? 'yL' : 'y0').toFixed(2)} m inside the end wall cladding.` : '';
     out.note += selfNote(['x0', 'xB']);
   } else if (ls.type === 'wcol') {
     const wall = sel.wall || 'y0', yw = wall === 'y0' ? 0 : P.L, X = Ly.xw(wall), cols = X.slice(1, -1);
     if (!cols.length) { out.title = 'No wind columns: the end wall column spacing is wider than the span.'; out.view = wall; return out; }
-    const i = clampSel('col', cols.length), xc = cols[i], [ta, tb] = trib(X, i + 1);
-    out.list = [{ name: 'Wind column', face: wall, A: [xc, yw, 0], B: [xc, yw, T.roofZ(xc)], td: [1, 0, 0], ta, tb, len: T.roofZ(xc), zmin: selfH(wall) }];
-    out.note = selfNote([wall]).trim();
+    const i = clampSel('col', cols.length), xc = cols[i];
+    out.list = [wcolMember(Ly, wall, i + 1)]; out.wcol = { wall, k: i + 1 };
+    out.note = (WCFG.end(wall) === 'post' ? 'Post and beam: the rafters stand on this column. The wind purlin holds its top horizontally only.' : 'Rigid frame condition: the column stands outside the end frame with a clear gap of 5 cm. Its top meets the wind purlin, which holds it horizontally only.') + ' The top reaction is the axial force in the wind purlin, which takes it to the roof bracing.' + selfNote([wall]);
     out.view = wall; out.title = `Wind column ${colName(Ly, xc)} on the ${WALLS[wall].toLowerCase()}, x = ${xc.toFixed(2)} m, height ${T.roofZ(xc).toFixed(2)} m`;
   } else if (ls.type === 'purlin') {
     const slope = sel.slope || 'r1', k = clampSel('pl', Ly.ss.length), j = clampSel('bay', Ly.ys.length - 1), s = Ly.ss[k];
@@ -195,7 +266,7 @@ function selectors(Ly) {
   const sel = ls.sel, f = (k, label, arr) => `<label>${label}<select data-k="${k}">${opt(arr, sel[k])}</select></label>`;
   const bays = Ly.ys.slice(0, -1).map((y, i) => `Bay ${i + 1}–${i + 2} (${y.toFixed(1)}–${Ly.ys[i + 1].toFixed(1)} m)`);
   let html = '';
-  if (ls.type === 'frame') { clampSel('frame', Ly.ys.length); html = f('frame', 'Frame', Ly.ys.map((y, i) => `Frame ${i + 1} (y = ${y.toFixed(2)} m)`)); }
+  if (ls.type === 'frame') { clampSel('frame', Ly.ys.length); html = f('frame', 'Frame', Ly.ys.map((y, i) => `Frame ${i + 1} (y = ${y.toFixed(2)} m${i === 0 || i === Ly.ys.length - 1 ? ', ' + ENDC[WCFG.end(i ? 'yL' : 'y0')] : ''})`)); }
   if (ls.type === 'wcol') { const c = Ly.xw(sel.wall || 'y0').slice(1, -1); clampSel('col', Math.max(1, c.length)); html = f('wall', 'End wall', ['End wall left (grid 1)', `End wall right (grid ${Ly.ys.length})`]) + f('col', 'Column', c.map((x, i) => `Column ${colName(Ly, x)} (x = ${x.toFixed(2)} m)`)); }
   if (ls.type === 'purlin') { clampSel('pl', Ly.ss.length); clampSel('bay', bays.length); html = f('slope', 'Roof slope', ['Left slope', 'Right slope']) + f('pl', 'Purlin line', Ly.ss.map((s, i) => `${i === 0 ? 'Eave' : i === Ly.ss.length - 1 ? 'Ridge' : 'Purlin ' + (i + 1)} (${s.toFixed(2)} m)`)) + f('bay', 'Bay', bays); }
   if (ls.type === 'girt') {
@@ -261,6 +332,7 @@ function drawPlan(Ly, M, res) {
     g.setLineDash([4, 4]);
     for (const s of Ly.ss) { const x = s * Math.cos(a); line([x, 0, 0], [x, P.L, 0]); line([P.B - x, 0, 0], [P.B - x, P.L, 0]); }
     g.setLineDash([]); g.lineWidth = 2; line([P.B / 2, 0, 0], [P.B / 2, P.L, 0]);
+    for (const q of windPurlins(Ly)) line([q.x, q.y0, 0], [q.x, q.y1, 0]);
   } else if (view === 'x0' || view === 'xB') {
     for (const y of Ly.ys) line([0, y, 0], [0, y, P.he]);
     g.setLineDash([4, 4]); for (const z of Ly.zs[view]) line([0, 0, z], [0, P.L, z]); g.setLineDash([]); block(P.L);
@@ -332,6 +404,11 @@ function diagFrame(M, results) {
   const parts = results.flatMap(r => r.parts), maxQ = Math.max(...parts.map(p => Math.abs(p.q)), 0.01);
   let s = `<line x1="10" y1="${oy}" x2="${W - 10}" y2="${oy}" stroke="currentColor" stroke-opacity=".3"/>`;
   s += `<polyline fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" points="${[[0, 0], [0, P.he], [P.B / 2, R.hr], [P.B, P.he], [P.B, 0]].map(([x, z]) => X(x) + ',' + Y(z)).join(' ')}"/>`;
+  if (M.post) { // wind columns and the hinges at the rafter ends
+    const X1 = layout().xw(M.post).slice(1, -1);
+    for (const x of X1) s += `<line x1="${X(x)}" y1="${Y(0)}" x2="${X(x)}" y2="${Y(T.roofZ(x))}" stroke="currentColor" stroke-width="3" stroke-opacity=".6"/>`;
+    for (const x of [0, ...X1, P.B]) s += `<circle cx="${X(x)}" cy="${Y(T.roofZ(x))}" r="4.5" fill="var(--card, #fff)" stroke="currentColor" stroke-width="1.5"/>`;
+  }
   const a = P.alpha * DEG;
   for (const p of parts) {
     const m = p.m, A = add(m.A, [m.B[0] - m.A[0], m.B[1] - m.A[1], m.B[2] - m.A[2]], p.t0), B = add(m.A, [m.B[0] - m.A[0], m.B[1] - m.A[1], m.B[2] - m.A[2]], p.t1);
@@ -361,20 +438,24 @@ function render() {
   $('mTitle').textContent = M.title || ''; $('planNote').textContent = M.note || '';
   const results = M.list.map(m => integrate(m));
   drawPlan(Ly, M, results);
-  const rows = results.flatMap(r => r.parts.map(p => `<tr><td>${p.m.name}</td><td>${p.zones}</td><td>${(p.t0 * span(p.m)).toFixed(2)}–${(p.t1 * span(p.m)).toFixed(2)}</td><td>${p.vary ? fmt(p.q0) + ' to ' + fmt(p.q1) : fmt(p.q)}</td></tr>`));
+  const rows = results.concat((M.more || []).map(m => integrate(m))).flatMap(r => r.parts.map(p => `<tr><td>${p.m.name}</td><td>${p.zones}</td><td>${(p.t0 * span(p.m)).toFixed(2)}–${(p.t1 * span(p.m)).toFixed(2)}</td><td>${p.vary ? fmt(p.q0) + ' to ' + fmt(p.q1) : fmt(p.q)}</td></tr>`));
   $('mt').tBodies[0].innerHTML = rows.join('');
   allCases(Ly);
   if (!M.list.length) { $('diag').innerHTML = ''; $('mStats').innerHTML = ''; return; }
   const stat = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
   if (ls.type === 'frame') {
     diagFrame(M, results);
+    const raf = results.slice(1, -1), last = results[results.length - 1];
     const pk = r => r.parts.reduce((e, p) => Math.abs(p.q) > Math.abs(e) ? p.q : e, 0);
-    const up = Math.min(...results[1].parts.map(p => p.q), ...results[2].parts.map(p => p.q));
-    $('mStats').innerHTML = stat('Left column, peak', fmt(pk(results[0])) + ' kN/m') + stat('Rafters, worst uplift', fmt(up) + ' kN/m') + stat('Right column, peak', fmt(pk(results[3])) + ' kN/m');
+    const up = Math.min(...raf.flatMap(r => r.parts.map(p => p.q)));
+    $('mStats').innerHTML = stat('Left column, peak', fmt(pk(results[0])) + ' kN/m') + stat('Rafters, worst uplift', fmt(up) + ' kN/m') + stat('Right column, peak', fmt(pk(last)) + ' kN/m');
+    if (M.post) { const m = endRafters(Ly, M.post).map(s => [s[0].name.split(',')[0], rafterStats(s).Mmax]).reduce((e, v) => Math.abs(v[1]) > Math.abs(e[1]) ? v : e); $('mStats').innerHTML += stat('Largest rafter moment', `${fmt(m[1])} kNm (${m[0]})`); }
   } else {
     const m = M.list[0], r = results[0], st = beamStats(r.samples, span(m));
     diagBeam(m, r, st);
     $('mStats').innerHTML = stat('Total force', fmt(st.W) + ' kN') + stat('Reactions', `${fmt(st.RA)} / ${fmt(st.RB)} kN`) + stat('Max moment', `${fmt(st.Mmax)} kNm`) + stat('at', `${st.xm.toFixed(2)} m`);
+    if (M.wcol) $('mStats').innerHTML = stat('Total force', fmt(st.W) + ' kN') + stat('Base reaction', fmt(st.RA) + ' kN') + stat('Top reaction, force in the wind purlin', fmt(st.RB) + ' kN') + stat('Max moment', `${fmt(st.Mmax)} kNm at ${st.xm.toFixed(2)} m`)
+      + (WCFG.end(M.wcol.wall) === 'post' ? stat('Vertical force from the rafters (+ down, − uplift)', fmt(topForce(Ly, M.wcol.wall, M.wcol.k)) + ' kN') : '');
   }
 }
 function allCases(Ly) {
@@ -383,16 +464,17 @@ function allCases(Ly) {
     if (d % 180 === 90 && !flat && rc === 'pos') continue; // Table 7.4b has one set of values
     combos.push([d, rc, cpi]);
   }
+  const M0 = members(Ly), top = M0.wcol && WCFG.end(M0.wcol.wall) === 'post';
   const frame = ls.type === 'frame', rows = combos.map(([d, rc, cpi]) => T.withCase(d, rc, cpi, () => {
     const M = members(Ly); if (!M.list.length) return null;
     const res = M.list.map(m => integrate(m, 120, 60));
     const ext = r => r.samples.reduce((e, s) => Math.abs(s.q) > Math.abs(e) ? s.q : e, 0);
-    const vals = frame ? res.map(ext) : (() => { const r = res[0], q = r.samples.map(s => s.q), st = beamStats(r.samples, span(M.list[0])); return [Math.max(...q), Math.min(...q), st.RA, st.RB, st.Mmax]; })();
+    const vals = frame ? res.map(ext) : (() => { const r = res[0], q = r.samples.map(s => s.q), st = beamStats(r.samples, span(M.list[0])); return [Math.max(...q), Math.min(...q), st.RA, st.RB, st.Mmax, ...(top ? [topForce(Ly, M.wcol.wall, M.wcol.k)] : [])]; })();
     const rcl = d % 180 === 90 && !flat ? '–' : rc === 'neg' ? 'suction' : 'pressure';
     return { d, rc, cpi, label: [`${d}°`, rcl, (cpi > 0 ? '+' : '−') + Math.abs(cpi)], vals };
   })).filter(Boolean);
   if (!rows.length) { $('allc').tHead.innerHTML = ''; $('allc').tBodies[0].innerHTML = ''; return; }
-  const heads = frame ? ['Left column', 'Left rafter', 'Right rafter', 'Right column'].map(s => s + ' kN/m') : ['Max + kN/m', 'Max − kN/m', 'R<sub>A</sub> kN', 'R<sub>B</sub> kN', 'M<sub>max</sub> kNm'];
+  const heads = frame ? M0.list.map(m => m.name + ' kN/m') : ['Max + kN/m', 'Max − kN/m', ...(M0.wcol ? ['Base reaction kN', 'Top reaction kN'] : ['R<sub>A</sub> kN', 'R<sub>B</sub> kN']), 'M<sub>max</sub> kNm', ...(top ? ['Rafters on column kN'] : [])];
   $('allc').tHead.innerHTML = `<tr><th>Wind</th><th>Roof case</th><th>c<sub>pi</sub></th>${heads.map(h => `<th>${h}</th>`).join('')}</tr>`;
   const nC = rows[0].vals.length, hi = [], lo = [];
   for (let c = 0; c < nC; c++) { const col = rows.map(r => r.vals[c]); hi[c] = Math.max(...col); lo[c] = Math.min(...col); }
@@ -413,6 +495,6 @@ $('lform').addEventListener('input', () => { dims(); render(); }); $('lform').ad
 $('xform').addEventListener('input', render); // girt, column and flange sizes change the end bay spans
 addEventListener('resize', () => T.state.page === 'loads' && render());
 T.hooks.push(() => { if (T.state.page === 'loads') render(); });
-window.LD = { yAt, xAt, ends, span, WALLS, gridX, colName, letter, bubbles, layout, members, integrate, beamStats, ls, render, dims, parseList };
+window.LD = { GAP, ENDC, wcolIn, wcolY, frameIn, windPurlins, bracingLines, endRafters, rafterStats, topForce, yAt, xAt, ends, span, WALLS, gridX, colName, letter, bubbles, layout, members, integrate, beamStats, ls, render, dims, parseList };
 render();
 }
